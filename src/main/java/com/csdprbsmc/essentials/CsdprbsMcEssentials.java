@@ -649,18 +649,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (custom != null && !custom.isBlank()) {
             tags.append(" ").append(org.bukkit.ChatColor.translateAlternateColorCodes('&', custom)).append("§r");
         }
-        String clan = getConfig().getString("players." + id(player) + ".clan");
-        if (clan != null) {
-            String first = getConfig().getString("clans." + clan + ".color1", "§6");
-            String second = getConfig().getString("clans." + clan + ".color2", "§e");
-            String upper = clan.toUpperCase(Locale.ROOT);
-            StringBuilder styled = new StringBuilder(" §8[");
-            for (int i = 0; i < upper.length(); i++) {
-                String color = i % 2 == 0 ? first : second;
-                styled.append("§l").append(color).append(upper.charAt(i));
-            }
-            tags.append(styled).append("§8]");
-        }
         return tags.toString();
     }
 
@@ -688,8 +676,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void updatePlayerTag(Player player) {
         String prefix = playerTag(player);
         String rank = rankingTag(player);
-        String balanceText = " §a$" + String.format(Locale.US, "%.0f", money(player));
-        tagCache.put(player.getUniqueId(), prefix + rank + balanceText);
+        String balanceText = " §a$" + String.format(Locale.US, "%.2f", money(player));
+        String overheadSuffix = clanTag(player) + rank + balanceText;
+        tagCache.put(player.getUniqueId(), prefix);
 
         Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
         String teamName = "csd" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
@@ -705,19 +694,19 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
 
         team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefix));
-        String balanceSuffix = rank + balanceText;
+        String balanceSuffix = overheadSuffix;
         team.suffix(LegacyComponentSerializer.legacySection().deserialize(balanceSuffix));
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
         org.bukkit.scoreboard.Objective healthObjective = board.getObjective("csd_health");
         if (healthObjective == null) {
-            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, Component.text("❤"));
+            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, Component.text("❤", net.kyori.adventure.text.format.NamedTextColor.RED));
         }
         healthObjective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
         if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
 
         player.setCustomName(null);
         player.setCustomNameVisible(false);
-        player.setPlayerListName(prefix + " §f§l" + player.getName() + rank + " §a$" + String.format(Locale.US, "%.0f", money(player)) + "§r");
+        player.setPlayerListName(prefix + " §f§l" + player.getName() + clanTag(player) + "§r");
     }
 
     private void refreshPlayerTags() {
@@ -2811,13 +2800,19 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 return;
             }
             removeManagedNpc(type);
-            Location base = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
+            Location base = p.getLocation().clone();
+            base.setX(Math.floor(base.getX()) + 0.5);
+            base.setZ(Math.floor(base.getZ()) + 0.5);
             if (type.equals("lojista")) {
                 org.bukkit.entity.Villager villager = (org.bukkit.entity.Villager) p.getWorld().spawnEntity(base, org.bukkit.entity.EntityType.VILLAGER);
+                villager.setRotation(p.getLocation().getYaw(), 0);
                 villager.setAI(false);
                 villager.setInvulnerable(true);
                 villager.setSilent(true);
-                villager.setCustomName("§6§lLOJISTA");
+                villager.setProfession(org.bukkit.entity.Villager.Profession.TOOLSMITH);
+                villager.setVillagerLevel(5);
+                villager.setVillagerType(org.bukkit.entity.Villager.Type.TAIGA);
+                villager.setCustomName("§6§l✦ LOJA DO SERVIDOR ✦");
                 villager.setCustomNameVisible(true);
                 villager.getPersistentDataContainer().set(npcTypeKey, PersistentDataType.STRING, type);
                 getConfig().set("managed-npcs." + type + ".entity", villager.getUniqueId().toString());
