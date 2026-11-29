@@ -284,7 +284,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTask(this, () -> {
-            for (Player online : Bukkit.getOnlinePlayers()) { online.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard()); giveCompass(online); updatePlayerTag(online); }
+            for (Player online : Bukkit.getOnlinePlayers()) { online.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard()); giveCompass(online); giveAdminCompass(online); updatePlayerTag(online); }
         });
 
         String[] commands = {
@@ -511,7 +511,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
             getConfig().set(path, getConfig().getInt(path) + 1);
             saveConfig();
-            int streak = killStreaks.merge(killer.getUniqueId(), 1, Integer::sum);
+            int streak = getConfig().getInt("players." + id(killer) + ".killStreak", 0) + 1;
+            killStreaks.put(killer.getUniqueId(), streak);
+            getConfig().set("players." + id(killer) + ".killStreak", streak);
             double reward = 100.0 + Math.max(0, streak - 1) * 25.0;
             addMoney(killer, reward);
             refreshPlayerTags();
@@ -521,6 +523,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             int lost = killStreaks.getOrDefault(victim.getUniqueId(), 0);
             if (lost > 0) Bukkit.broadcastMessage("§c" + killer.getName() + " derrotou " + victim.getName() + " e encerrou sua sequência de " + lost + " kills!");
             killStreaks.put(victim.getUniqueId(), 0);
+            getConfig().set("players." + id(victim) + ".killStreak", 0);
+            saveConfig();
             combatUntil.remove(victim.getUniqueId()); combatUntil.remove(killer.getUniqueId());
             combatOpponent.remove(victim.getUniqueId()); combatOpponent.remove(killer.getUniqueId());
         }
