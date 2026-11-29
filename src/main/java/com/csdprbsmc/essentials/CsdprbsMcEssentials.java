@@ -2685,6 +2685,187 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         msg(target, "§cVocê agora está PROCURADO! Recompensa atual: $" + getConfig().getDouble(path + ".reward") + ".");
     }
 
+
+    private boolean isAdminCompass(ItemStack item) {
+        return item != null && item.getType() == Material.COMPASS && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(adminCompassKey, PersistentDataType.BYTE);
+    }
+
+    private void giveAdminCompass(Player p) {
+        if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
+        for (ItemStack item : p.getInventory().getContents()) if (isAdminCompass(item)) return;
+        ItemStack item = new ItemStack(Material.COMPASS);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName("§c§lPAINEL ADMINISTRATIVO");
+        meta.setLore(List.of("§7Ferramentas da administração"));
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        meta.getPersistentDataContainer().set(adminCompassKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        p.getInventory().addItem(item);
+    }
+
+    private void resetPlayerData(CommandSender sender) {
+        for (String key : List.of("players", "warps", "clans", "clan-invites", "auction", "bounties", "contracts", "missions", "death-back")) getConfig().set(key, null);
+        killStreaks.clear();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            String base = "players." + online.getUniqueId();
+            getConfig().set(base + ".name", online.getName());
+            getConfig().set(base + ".money", 100.0);
+            getConfig().set(base + ".kills", 0);
+            getConfig().set(base + ".bank", 0);
+            giveCompass(online);
+            updatePlayerTag(online);
+        }
+        saveConfig();
+        refreshPlayerTags();
+        refreshNpcHolograms();
+        sender.sendMessage("§aDados dos jogadores resetados. Configurações e NPCs preservados.");
+    }
+
+    private void handleNpcCommand(Player p, String[] args) {
+        if (args.length == 3 && args[1].equalsIgnoreCase("spawn")) {
+            String type = args[2].toLowerCase(Locale.ROOT);
+            if (!Set.of("topkills", "topmoney", "lojista").contains(type)) {
+                msg(p, "Use /ess npc spawn <topkills|topmoney|lojista>");
+                return;
+            }
+            removeManagedNpc(type);
+            Location base = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
+            if (type.equals("lojista")) {
+                org.bukkit.entity.Villager villager = (org.bukkit.entity.Villager) p.getWorld().spawnEntity(base, org.bukkit.entity.EntityType.VILLAGER);
+                villager.setAI(false);
+                villager.setInvulnerable(true);
+                villager.setSilent(true);
+                villager.setCustomName("§6§lLOJISTA");
+                villager.setCustomNameVisible(true);
+                villager.getPersistentDataContainer().set(npcTypeKey, PersistentDataType.STRING, type);
+                getConfig().set("managed-npcs." + type + ".entity", villager.getUniqueId().toString());
+            } else {
+                List<String> ids = new ArrayList<>();
+                List<String> lines = rankingLines(type);
+                for (int i = 0; i < lines.size(); i++) {
+                    org.bukkit.entity.ArmorStand stand = (org.bukkit.entity.ArmorStand) p.getWorld().spawnEntity(base.clone().add(0, 2.4 - i * 0.27, 0), org.bukkit.entity.EntityType.ARMOR_STAND);
+                    stand.setInvisible(true);
+                    stand.setMarker(true);
+                    stand.setGravity(false);
+                    stand.setInvulnerable(true);
+                    stand.setCustomNameVisible(true);
+                    stand.setCustomName(lines.get(i));
+                    stand.getPersistentDataContainer().set(npcTypeKey, PersistentDataType.STRING, type);
+                    ids.add(stand.getUniqueId().toString());
+                }
+                getConfig().set("managed-npcs." + type + ".entities", ids);
+            }
+            getConfig().set("managed-npcs." + type + ".world", p.getWorld().getName());
+            getConfig().set("managed-npcs." + type + ".x", base.getX());
+            getConfig().set("managed-npcs." + type + ".y", base.getY());
+            getConfig().set("managed-npcs." + type + ".z", base.getZ());
+            saveConfig();
+            msg(p, "NPC " + type + " criado na sua posição.");
+            return;
+        }
+        if (args.length == 3 && args[1].equalsIgnoreCase("remove")) {
+            removeManagedNpc(args[2].toLowerCase(Locale.ROOT));
+            msg(p, "NPC removido, se existia.");
+            return;
+        }
+        if (args.length == 2 && args[1].equalsIgnoreCase("list")) {
+            for (String type : List.of("topkills", "topmoney", "lojista")) msg(p, type + ": " + (getConfig().contains("managed-npcs." + type) ? "configurado" : "não criado"));
+            return;
+        }
+        msg(p, "/ess npc spawn <topkills|topmoney|lojista> | remove <tipo> | list");
+    }
+
+    private List<String> rankingLines(String type) {
+        List<Map.Entry<String, Double>> rows = new ArrayList<>();
+        ConfigurationSection section = getConfig().getConfigurationSection("players");
+        if (section != null) {
+            for (String uuid : section.getKeys(false)) {
+                String name = getConfig().getString("players." + uuid + ".name", "Desconhecido");
+                double value = getConfig().getDouble("players." + uuid + "." + (type.equals("topkills") ? "kills" : "money"));
+                if (value > 0) rows.add(Map.entry(name, value));
+            }
+        }
+        rows.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+        List<String> lines = new ArrayList<>();
+        lines.add(type.equals("topkills") ? "§c§lTOP 10 KILLS" : "§6§lTOP 10 MONEY");
+        for (int i = 0; i < 10; i++) {
+            if (i < rows.size()) {
+                Map.Entry<String, Double> row = rows.get(i);
+                lines.add("§e#" + (i + 1) + " §f" + row.getKey() + " §7- " + (type.equals("topkills") ? "§c" + row.getValue().intValue() + " ⚔" : "§a$" + String.format(Locale.US, "%.0f", row.getValue())));
+            } else lines.add("§7#" + (i + 1) + " §8Vazio");
+        }
+        return lines;
+    }
+
+    private void removeManagedNpc(String type) {
+        if (!Set.of("topkills", "topmoney", "lojista").contains(type)) return;
+        String path = "managed-npcs." + type;
+        String one = getConfig().getString(path + ".entity");
+        if (one != null) try {
+            org.bukkit.entity.Entity entity = Bukkit.getEntity(UUID.fromString(one));
+            if (entity != null) entity.remove();
+        } catch (IllegalArgumentException ignored) {}
+        for (String raw : getConfig().getStringList(path + ".entities")) try {
+            org.bukkit.entity.Entity entity = Bukkit.getEntity(UUID.fromString(raw));
+            if (entity != null) entity.remove();
+        } catch (IllegalArgumentException ignored) {}
+        getConfig().set(path, null);
+        saveConfig();
+    }
+
+    private void refreshNpcHolograms() {
+        for (String type : List.of("topkills", "topmoney")) {
+            List<String> ids = getConfig().getStringList("managed-npcs." + type + ".entities");
+            List<String> lines = rankingLines(type);
+            for (int i = 0; i < Math.min(ids.size(), lines.size()); i++) try {
+                org.bukkit.entity.Entity entity = Bukkit.getEntity(UUID.fromString(ids.get(i)));
+                if (entity instanceof org.bukkit.entity.ArmorStand stand) stand.setCustomName(lines.get(i));
+            } catch (IllegalArgumentException ignored) {}
+        }
+    }
+
+    @EventHandler
+    public void lojistaInteract(PlayerInteractEntityEvent event) {
+        String type = event.getRightClicked().getPersistentDataContainer().get(npcTypeKey, PersistentDataType.STRING);
+        if ("lojista".equals(type)) {
+            event.setCancelled(true);
+            if (inCombat(event.getPlayer())) {
+                msg(event.getPlayer(), "Você não pode abrir a loja durante combate.");
+                return;
+            }
+            openShop(event.getPlayer());
+        }
+    }
+
+    @EventHandler
+    public void adminCompassDrop(PlayerDropItemEvent event) {
+        if (isAdminCompass(event.getItemDrop().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void adminCompassInteract(PlayerInteractEvent event) {
+        if (!isAdminCompass(event.getItem())) return;
+        event.setCancelled(true);
+        Player p = event.getPlayer();
+        if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
+        Inventory inv = Bukkit.createInventory(null, 27, "§4§lPAINEL ADMIN");
+        inv.setItem(10, button(Material.PLAYER_HEAD, "§eONLINE: " + Bukkit.getOnlinePlayers().size()));
+        inv.setItem(13, button(Material.BARRIER, "§cRESETAR DADOS"));
+        inv.setItem(16, button(Material.FIREWORK_ROCKET, "§6EVENTOS"));
+        p.openInventory(inv);
+    }
+
+    @EventHandler
+    public void adminPanelClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player p) || !plain(event.getView().getTitle()).equals("PAINEL ADMIN")) return;
+        event.setCancelled(true);
+        if (event.getSlot() == 10) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
+        if (event.getSlot() == 13) msg(p, "Para resetar, confirme com /ess reset confirmar");
+        if (event.getSlot() == 16) msg(p, "Configuração de eventos ainda precisa ser integrada.");
+    }
+
     private void openTreasureMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, TREASURE_MENU);
         inv.setItem(13, button(activeTreasure == null ? Material.BARRIER : Material.CHEST, activeTreasure == null ? "§cNenhum tesouro ativo" : "§a§lTESOURO ESCONDIDO ATIVO"));
