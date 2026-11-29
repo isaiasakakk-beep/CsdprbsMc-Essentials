@@ -2894,19 +2894,69 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Player p = event.getPlayer();
         if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
         Inventory inv = Bukkit.createInventory(null, 27, "§4§lPAINEL ADMIN");
-        inv.setItem(10, button(Material.PLAYER_HEAD, "§eONLINE: " + Bukkit.getOnlinePlayers().size()));
-        inv.setItem(13, button(Material.BARRIER, "§cRESETAR DADOS"));
-        inv.setItem(16, button(Material.FIREWORK_ROCKET, "§6EVENTOS"));
+        inv.setItem(10, button(Material.IRON_AXE, "§cBANIR JOGADOR"));
+        inv.setItem(12, button(Material.PLAYER_HEAD, "§eJOGADORES ONLINE: " + Bukkit.getOnlinePlayers().size()));
+        inv.setItem(14, button(Material.FIREWORK_ROCKET, "§6CONFIGURAR EVENTOS"));
+        inv.setItem(16, button(Material.BARRIER, "§cRESETAR DADOS"));
         p.openInventory(inv);
     }
 
     @EventHandler
     public void adminPanelClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player p) || !plain(event.getView().getTitle()).equals("PAINEL ADMIN")) return;
-        event.setCancelled(true);
-        if (event.getSlot() == 10) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
-        if (event.getSlot() == 13) msg(p, "Para resetar, confirme com /ess reset confirmar");
-        if (event.getSlot() == 16) msg(p, "Configuração de eventos ainda precisa ser integrada.");
+        if (!(event.getWhoClicked() instanceof Player p)) return;
+        String title = plain(event.getView().getTitle());
+        if (title.equals("PAINEL ADMIN")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 10) openAdminBanMenu(p);
+            if (event.getSlot() == 12) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
+            if (event.getSlot() == 14) openAdminEventsMenu(p);
+            if (event.getSlot() == 16) msg(p, "Para resetar, confirme com /ess reset confirmar");
+        } else if (title.equals("BANIR JOGADOR")) {
+            event.setCancelled(true);
+            ItemStack clicked = event.getCurrentItem();
+            if (clicked == null || !clicked.hasItemMeta() || !clicked.getItemMeta().hasDisplayName()) return;
+            String targetName = plain(clicked.getItemMeta().getDisplayName());
+            Player target = Bukkit.getPlayerExact(targetName);
+            if (target == null || target.equals(p)) { msg(p, "Jogador indisponível ou alvo inválido."); openAdminBanMenu(p); return; }
+            Bukkit.getBanList(BanList.Type.NAME).addBan(target.getName(), "Banido pela administração", null, p.getName());
+            target.kickPlayer("§cVocê foi banido do servidor.");
+            msg(p, target.getName() + " foi banido.");
+            p.closeInventory();
+        } else if (title.equals("ADMIN EVENTOS")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 11) {
+                getConfig().set("admin-event.active", true);
+                getConfig().set("admin-event.name", "RAID");
+                saveConfig();
+                Bukkit.broadcastMessage("§c§l@RAID@ §eUm evento RAID começou!");
+                p.closeInventory();
+            } else if (event.getSlot() == 15) {
+                String active = getConfig().getString("admin-event.name", "evento");
+                getConfig().set("admin-event.active", false);
+                saveConfig();
+                Bukkit.broadcastMessage("§eO evento " + active + " foi encerrado pela administração.");
+                p.closeInventory();
+            }
+        }
+    }
+
+    private void openAdminBanMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, "BANIR JOGADOR");
+        int slot = 0;
+        for (Player target : Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p)).sorted(Comparator.comparing(Player::getName)).toList()) {
+            if (slot >= 45) break;
+            inv.setItem(slot++, playerHead(target, "§c" + target.getName()));
+        }
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+    private void openAdminEventsMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, "ADMIN EVENTOS");
+        inv.setItem(11, button(Material.TNT, "§c§lINICIAR RAID"));
+        inv.setItem(15, button(Material.BARRIER, "§e§lENCERRAR EVENTO"));
+        inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
+        p.openInventory(inv);
     }
 
     private void openTreasureMenu(Player p) {
