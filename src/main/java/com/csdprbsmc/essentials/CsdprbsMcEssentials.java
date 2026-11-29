@@ -2950,6 +2950,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (event.getSlot() == 16) openAdminResetConfirm(p);
         } else if (title.equals("BANIR JOGADOR")) {
             event.setCancelled(true);
+            if (event.getSlot() == 49) { p.closeInventory(); return; }
             ItemStack clicked = event.getCurrentItem();
             if (clicked == null || !clicked.hasItemMeta() || !clicked.getItemMeta().hasDisplayName()) return;
             String targetName = plain(clicked.getItemMeta().getDisplayName());
@@ -2965,6 +2966,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else if (event.getSlot() == 15) { p.closeInventory(); msg(p, "Reset cancelado."); }
         } else if (title.equals("ADMIN EVENTOS")) {
             event.setCancelled(true);
+            if (event.getSlot() == 22) { p.closeInventory(); return; }
             if (event.getSlot() == 11) {
                 getConfig().set("admin-event.active", true);
                 getConfig().set("admin-event.name", "RAID");
