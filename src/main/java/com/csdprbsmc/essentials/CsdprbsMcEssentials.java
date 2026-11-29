@@ -860,7 +860,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 case "LEILÃO" -> openAuction(p);
                 case "TROCAS" -> openTradeTargetMenu(p);
                 case "BANCO" -> openBankMenu(p);
-                case "MEU PERFIL" -> openProfileMenu(p);
                 case "ADMINISTRAR TAGS" -> { if (p.hasPermission("csdprbsmc.admin")) openTagAdminTargetMenu(p); else msg(p, "Você não tem permissão."); }
                 default -> { }
             }
