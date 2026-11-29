@@ -48,6 +48,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, String> pendingBountyTarget = new ConcurrentHashMap<>();
     private final Map<UUID, String> selectedClanMember = new HashMap<>();
     private final Map<UUID, String> pendingClanColorPart = new HashMap<>();
+    private final Set<UUID> pendingClanRename = ConcurrentHashMap.newKeySet();
     private static final String SELL_SELECT = "§8§lSELECIONE O ITEM PARA VENDER";
     private static final String SELL_CONFIRM = "§8§lCONFIRMAR VENDA";
     private static final String SELL_QUANTITY = "§8§lESCOLHA A QUANTIDADE";
@@ -671,6 +672,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return tags.toString();
     }
 
+    private boolean hasValidClan(Player player) {
+        String clan = getConfig().getString("players." + id(player) + ".clan");
+        if (clan == null || !getConfig().contains("clans." + clan)) { if (clan != null) getConfig().set("players." + id(player) + ".clan", null); return false; }
+        if (!getConfig().getStringList("clans." + clan + ".members").contains(id(player))) { getConfig().set("players." + id(player) + ".clan", null); return false; }
+        return true;
+    }
+
     private String clanTag(Player player) {
         String clan = getConfig().getString("players." + id(player) + ".clan");
         if (clan == null || clan.isBlank()) return "";
@@ -738,7 +746,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
         org.bukkit.scoreboard.Objective healthObjective = board.getObjective("csd_health");
         if (healthObjective == null) {
-            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, Component.text("❤", net.kyori.adventure.text.format.NamedTextColor.RED));
+            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, LegacyComponentSerializer.legacySection().deserialize("§c❤"));
         }
         healthObjective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
         if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
@@ -768,7 +776,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String prefix = tagCache.getOrDefault(source.getUniqueId(), memberTag());
         event.renderer((player, displayName, message, viewer) ->
                 LegacyComponentSerializer.legacySection()
-                        .deserialize(prefix + " §f§l" + player.getName() + "§r: ")
+                        .deserialize(prefix + " §f§l" + player.getName() + clanTag(player) + "§r: ")
                         .append(message));
     }
 
@@ -796,7 +804,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(23, button(Material.GOLD_INGOT, "§f§6§lLEILÃO"));
         inv.setItem(24, button(Material.EMERALD, "§f§e§lTROCAS"));
         inv.setItem(25, button(Material.BARREL, "§f§6§lBANCO"));
-        inv.setItem(26, button(Material.PLAYER_HEAD, "§f§e§lMEU PERFIL"));
         if (p.hasPermission("csdprbsmc.admin")) inv.setItem(31, button(Material.NAME_TAG, "§6§lADMINISTRAR TAGS"));
 
         p.openInventory(inv);
@@ -1512,7 +1519,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void createClanFromCompass(Player p) {
         String ownClan = getConfig().getString("players." + id(p) + ".clan");
-        if (ownClan != null) { msg(p, "Você já está em um clan."); openClanMenu(p); return; }
+        if (hasValidClan(p)) { msg(p, "Você já está em um clan."); openClanMenu(p); return; }
+        if (ownClan != null) getConfig().set("players." + id(p) + ".clan", null);
         String base = p.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
         if (base.length() < 3) base = "clan" + base;
         if (base.length() > 12) base = base.substring(0, 12);
@@ -1602,6 +1610,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(14, button(Material.PAINTING, "§e§lPERSONALIZAR CORES"));
         inv.setItem(15, button(Material.BOOK, "§e§lINFORMAÇÕES DO CLAN"));
         inv.setItem(16, button(Material.OAK_DOOR, "§c§lSAIR DO CLAN"));
+        if (ownClan != null && id(p).equals(getConfig().getString("clans." + ownClan + ".leader"))) inv.setItem(19, button(Material.ANVIL, "§6§lEDITAR CLAN"));
         if (ownClan != null && id(p).equals(getConfig().getString("clans." + ownClan + ".leader"))) {
             inv.setItem(20, button(Material.CHEST, "§6§lGERENCIAR CLAN"));
             inv.setItem(21, button(Material.WRITABLE_BOOK, "§6§lSOLICITAÇÕES"));
