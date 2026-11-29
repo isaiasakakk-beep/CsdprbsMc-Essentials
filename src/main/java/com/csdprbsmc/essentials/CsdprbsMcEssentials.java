@@ -434,7 +434,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(playerTag(p) + " §f§l" + p.getName() + clanTag(p) + " §eentrou no servidor."));
 
         Bukkit.getScheduler().runTask(this, () -> {
-            p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
             giveCompass(p);
             giveAdminCompass(p);
             killStreaks.put(p.getUniqueId(), getConfig().getInt("players." + id(p) + ".killStreak", 0));
@@ -450,6 +449,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
 
             saveConfig();
+            refreshAllNameplates();
         });
     }
 
