@@ -1493,18 +1493,34 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         saleMenuSelections.remove(p.getUniqueId());
         if (selected == null || sourceSlot == null) { openSellSelection(p); return; }
         ItemStack current = p.getInventory().getItem(sourceSlot);
+        int actualSlot = sourceSlot;
         if (current == null || !current.isSimilar(selected) || current.getAmount() < selected.getAmount()) {
-            msg(p, "A pilha selecionada mudou de lugar ou foi modificada. Venda cancelada para proteger seus itens.");
+            actualSlot = -1;
+            ItemStack[] contents = p.getInventory().getStorageContents();
+            for (int slot = 0; slot < contents.length; slot++) {
+                ItemStack candidate = contents[slot];
+                if (candidate != null && candidate.isSimilar(selected) && candidate.getAmount() >= selected.getAmount()) {
+                    current = candidate;
+                    actualSlot = slot;
+                    break;
+                }
+            }
+        }
+        if (actualSlot < 0 || current == null || current.getAmount() < selected.getAmount()) {
+            msg(p, "§cO item selecionado não está mais no inventário. Nenhum item ou dinheiro foi alterado.");
             openSellSelection(p);
             return;
         }
-        current.setAmount(current.getAmount() - selected.getAmount());
-        if (current.getAmount() <= 0) p.getInventory().setItem(sourceSlot, null);
         ShopProduct product = SHOP_PRODUCTS.stream().filter(x -> x.material() == selected.getType()).findFirst().orElse(null);
-        if (product == null) return;
-        double total = Math.floor(shopPrice(product) * .5 * selected.getAmount() * 100) / 100;
+        if (product == null) { msg(p, "§cEste item não é aceito pela loja."); openSellSelection(p); return; }
+        int quantity = Math.min(selected.getAmount(), current.getAmount());
+        double total = Math.floor(shopPrice(product) * .5 * quantity * 100) / 100;
+        current.setAmount(current.getAmount() - quantity);
+        if (current.getAmount() <= 0) p.getInventory().setItem(actualSlot, null);
+        else p.getInventory().setItem(actualSlot, current);
         addMoney(p, total);
-        msg(p, "Você vendeu " + selected.getAmount() + "x " + product.name() + " por $" + total + ".");
+        p.updateInventory();
+        msg(p, "§aVocê vendeu " + quantity + "x " + product.name() + " por $" + total + ".");
         openSellSelection(p);
     }
 
