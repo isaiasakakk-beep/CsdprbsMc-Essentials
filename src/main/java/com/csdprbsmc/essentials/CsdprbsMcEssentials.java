@@ -240,6 +240,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String n = material.name();
         if (n.contains("SWORD") || n.contains("PICKAXE") || n.contains("AXE") || n.contains("SHOVEL") || n.contains("HOE") || n.contains("HELMET") || n.contains("CHESTPLATE") || n.contains("LEGGINGS") || n.contains("BOOTS") || n.contains("BOW") || n.contains("CROSSBOW") || n.contains("TRIDENT") || n.contains("SHIELD") || n.contains("ARMOR") || n.contains("MACE")) return "Equipamentos";
         if (n.contains("NETHERITE") || n.contains("NETHER") || n.contains("END_STONE") || n.contains("PURPUR") || n.contains("CHORUS") || n.contains("SHULKER") || n.contains("ENDER")) return "Nether e End";
+        if (n.contains("CRAFTER")) return "Redstone";
         if (n.contains("ORE") || n.contains("INGOT") || n.contains("NUGGET") || n.startsWith("RAW_") || n.contains("DIAMOND") || n.contains("EMERALD") || n.contains("LAPIS") || n.contains("REDSTONE") || n.contains("QUARTZ") || n.contains("AMETHYST") || n.contains("COPPER")) return "Minérios";
         if (material.isEdible()) return "Alimentos";
         if (n.contains("LOG") || n.contains("WOOD") || n.contains("PLANK") || n.contains("FENCE") || n.contains("DOOR") || n.contains("TRAPDOOR") || n.contains("SIGN") || n.contains("BOAT") || n.contains("CHEST_BOAT")) return "Madeiras";
@@ -281,6 +282,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        if (!getConfig().contains("shop.daily-sell-limit")) {
+            getConfig().set("shop.daily-sell-limit", 25000.0);
+            saveConfig();
+        }
 
         compassKey = new NamespacedKey(this, "main_compass");
         adminCompassKey = new NamespacedKey(this, "admin_compass");
@@ -3121,6 +3126,16 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     public void adminPanelClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         String title = plain(event.getView().getTitle());
+        if (title.equals("PAINEL ADMIN") || title.equals("ZERAR DADOS DE JOGADOR")
+                || title.equals("ZERAR KILLS / DINHEIRO") || title.equals("BANIR JOGADOR")
+                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS")) {
+            if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) {
+                event.setCancelled(true);
+                p.closeInventory();
+                msg(p, "Você não tem permissão.");
+                return;
+            }
+        }
         if (title.equals("PAINEL ADMIN")) {
             event.setCancelled(true);
             if (event.getSlot() == 10) openAdminBanMenu(p);
@@ -3204,7 +3219,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminStatTargetMenu(Player p) {
-        if (!p.hasPermission("csdprbsmc.admin")) return;
+        if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
         Inventory inv = Bukkit.createInventory(null, 54, "ZERAR DADOS DE JOGADOR");
         Map<Integer, UUID> targets = new HashMap<>();
         int slot = 0;
