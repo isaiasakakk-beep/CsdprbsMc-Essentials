@@ -287,7 +287,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Bukkit.getPluginManager().registerEvents(this, this);
         checkForWorldReset();
         Bukkit.getScheduler().runTask(this, () -> {
-            for (Player online : Bukkit.getOnlinePlayers()) { online.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard()); giveCompass(online); giveAdminCompass(online); updatePlayerTag(online); }
+            for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); giveAdminCompass(online); }\n            refreshAllNameplates();
         });
 
         String[] commands = {
@@ -724,44 +724,49 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return tag;
     }
 
-    private void updatePlayerTag(Player player) {
-        String prefix = playerTag(player);
-        String rank = rankingTag(player);
-        String balanceText = " §a" + compactMoney(money(player));
-        String overheadSuffix = clanTag(player) + rank + balanceText;
-        tagCache.put(player.getUniqueId(), prefix);
+    private final Map<UUID, Scoreboard> nameplateBoards = new ConcurrentHashMap<>();
 
-        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        String teamName = "csd" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
-        Team team = board.getTeam(teamName);
-        if (team == null) team = board.registerNewTeam(teamName);
+    private void updatePlayerTag(Player ignored) {
+        refreshAllNameplates();
+    }
 
-        Team previous = board.getEntryTeam(player.getName());
-        if (previous != null && !previous.getName().equals(teamName)) previous.removeEntry(player.getName());
-        if (player.getScoreboard() != board) player.setScoreboard(board);
+    private void refreshAllNameplates() {
+        if (Bukkit.getScoreboardManager() == null) return;
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        for (Player viewer : online) {
+            Scoreboard board = nameplateBoards.computeIfAbsent(viewer.getUniqueId(), key -> Bukkit.getScoreboardManager().getNewScoreboard());
+            for (Team old : new ArrayList<>(board.getTeams())) {
+                if (old.getName().startsWith("csd")) old.unregister();
+            }
+            org.bukkit.scoreboard.Objective health = board.getObjective("csd_health");
+            if (health != null) health.unregister();
+            health = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH,
+                    LegacyComponentSerializer.legacySection().deserialize("§c❤"));
+            health.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
 
-        for (String entry : new HashSet<>(team.getEntries())) {
-            if (!entry.equals(player.getName())) team.removeEntry(entry);
+            for (Player target : online) {
+                String teamName = "c" + target.getUniqueId().toString().replace("-", "").substring(0, 15);
+                Team team = board.registerNewTeam(teamName);
+                team.prefix(LegacyComponentSerializer.legacySection().deserialize(playerTag(target)));
+                team.suffix(LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target))));
+                team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
+                team.addEntry(target.getName());
+                target.setCustomName(null);
+                target.setCustomNameVisible(false);
+            }
+            viewer.setScoreboard(board);
         }
-
-        team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefix));
-        String balanceSuffix = overheadSuffix;
-        team.suffix(LegacyComponentSerializer.legacySection().deserialize(balanceSuffix));
-        team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
-        org.bukkit.scoreboard.Objective healthObjective = board.getObjective("csd_health");
-        if (healthObjective == null) {
-            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, LegacyComponentSerializer.legacySection().deserialize("§c❤"));
+        for (UUID id : new HashSet<>(nameplateBoards.keySet())) {
+            if (Bukkit.getPlayer(id) == null) nameplateBoards.remove(id);
         }
-        healthObjective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
-        if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
-
-        player.setCustomName(null);
-        player.setCustomNameVisible(false);
-        player.setPlayerListName(prefix + " §f§l" + player.getName() + clanTag(player) + "§r");
+        for (Player target : online) {
+            String prefix = playerTag(target);
+            target.setPlayerListName(prefix + " §f§l" + target.getName() + clanTag(target) + "§r");
+        }
     }
 
     private void refreshPlayerTags() {
-        for (Player online : Bukkit.getOnlinePlayers()) updatePlayerTag(online);
+        refreshAllNameplates();
     }
 
     @EventHandler
