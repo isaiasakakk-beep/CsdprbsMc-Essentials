@@ -481,15 +481,34 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @EventHandler
     public void dragCompass(InventoryDragEvent event) {
-        if (isCompass(event.getOldCursor()) || isAdminCompass(event.getOldCursor())) {
+        if (isCompass(event.getOldCursor())) {
             event.setCancelled(true);
+            return;
+        }
+        if (isAdminCompass(event.getOldCursor())) {
+            int topSize = event.getView().getTopInventory().getSize();
+            if (event.getRawSlots().stream().anyMatch(slot -> slot < topSize)) event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void protectAdminCompassInventory(InventoryClickEvent event) {
-        if (isAdminCompass(event.getCurrentItem()) || isAdminCompass(event.getCursor())
-                || (event.getHotbarButton() >= 0 && isAdminCompass(event.getWhoClicked().getInventory().getItem(event.getHotbarButton())))) {
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+        ItemStack hotbar = event.getHotbarButton() >= 0
+                ? event.getWhoClicked().getInventory().getItem(event.getHotbarButton()) : null;
+        boolean involvesAdminCompass = isAdminCompass(current) || isAdminCompass(cursor) || isAdminCompass(hotbar);
+        if (!involvesAdminCompass) return;
+
+        boolean clickingOwnInventory = event.getClickedInventory() == event.getWhoClicked().getInventory();
+        boolean shiftTransfer = event.isShiftClick();
+        boolean movingIntoContainer = event.getClickedInventory() != null
+                && event.getClickedInventory() != event.getWhoClicked().getInventory();
+        boolean hotbarSwapIntoContainer = event.getClickedInventory() != null
+                && event.getClickedInventory() != event.getWhoClicked().getInventory()
+                && event.getHotbarButton() >= 0 && isAdminCompass(hotbar);
+
+        if (!clickingOwnInventory || shiftTransfer || movingIntoContainer || hotbarSwapIntoContainer) {
             event.setCancelled(true);
         }
     }
