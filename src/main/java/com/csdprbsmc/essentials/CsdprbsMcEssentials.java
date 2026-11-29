@@ -3120,9 +3120,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             return;
         }
 
-        String ownClan = getConfig().getString(
-                "players." + id(p) + ".clan"
-        );
+        String ownClan = hasValidClan(p) ? getConfig().getString("players." + id(p) + ".clan") : null;
 
         switch (args[0].toLowerCase()) {
             case "criar" -> {
@@ -3259,21 +3257,24 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                         "clans." + ownClan + ".leader"
                 );
 
-                if (id(p).equals(leader)) {
-                    msg(p, "O líder precisa transferir a liderança ou dissolver o clan.");
-                    return;
-                }
-
-                List<String> members = getConfig().getStringList(
-                        "clans." + ownClan + ".members"
-                );
-
+                List<String> members = getConfig().getStringList("clans." + ownClan + ".members");
                 members.remove(id(p));
-
+                if (id(p).equals(leader)) {
+                    if (members.isEmpty()) {
+                        getConfig().set("clans." + ownClan, null);
+                    } else {
+                        Collections.shuffle(members);
+                        String nextLeader = members.get(0);
+                        getConfig().set("clans." + ownClan + ".leader", nextLeader);
+                        try {
+                            Player next = Bukkit.getPlayer(UUID.fromString(nextLeader));
+                            if (next != null) msg(next, "§eVocê foi escolhido como novo líder do clan " + ownClan + ".");
+                        } catch (IllegalArgumentException ignored) { }
+                    }
+                }
                 getConfig().set("clans." + ownClan + ".members", members);
                 getConfig().set("players." + id(p) + ".clan", null);
                 saveConfig(); refreshPlayerTags();
-
                 msg(p, "Você saiu do clan.");
             }
 
