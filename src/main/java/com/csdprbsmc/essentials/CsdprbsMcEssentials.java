@@ -1887,7 +1887,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openTagAdminEditMenu(Player admin, Player target) {
-        if (!admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
+        if (!admin.isOp() && !admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
         Inventory inv = Bukkit.createInventory(null, 27, TAG_EDIT_MENU);
         inv.setItem(4, playerHead(target, "§e§lJOGADOR: " + target.getName()));
         inv.setItem(10, button(Material.NAME_TAG, "§e§lMEMBRO PADRÃO"));
