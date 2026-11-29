@@ -287,7 +287,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Bukkit.getPluginManager().registerEvents(this, this);
         checkForWorldReset();
         Bukkit.getScheduler().runTask(this, () -> {
-            for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); giveAdminCompass(online); }\n            refreshAllNameplates();
+            for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); giveAdminCompass(online); }
+            refreshAllNameplates();
         });
 
         String[] commands = {
