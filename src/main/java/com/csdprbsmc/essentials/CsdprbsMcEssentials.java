@@ -750,15 +750,22 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void refreshAllNameplates() {
         if (Bukkit.getScoreboardManager() == null) return;
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        Set<String> activeTeams = new HashSet<>();
+        for (Player target : online) {
+            activeTeams.add("cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14));
+        }
+
         for (Player viewer : online) {
-            Scoreboard board = nameplateBoards.computeIfAbsent(viewer.getUniqueId(), key -> Bukkit.getScoreboardManager().getNewScoreboard());
-            for (Team old : new ArrayList<>(board.getTeams())) {
-                if (old.getName().startsWith("cx")) old.unregister();
-            }
+            Scoreboard board = nameplateBoards.computeIfAbsent(viewer.getUniqueId(),
+                    key -> Bukkit.getScoreboardManager().getNewScoreboard());
+
             org.bukkit.scoreboard.Objective health = board.getObjective("csd_health");
-            if (health != null) health.unregister();
-            health = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH,
-                    LegacyComponentSerializer.legacySection().deserialize("§c❤"));
+            if (health == null) {
+                health = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH,
+                        LegacyComponentSerializer.legacySection().deserialize("§c❤"));
+            } else {
+                health.displayName(LegacyComponentSerializer.legacySection().deserialize("§c❤"));
+            }
             health.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
 
             for (Player target : online) {
@@ -766,25 +773,29 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 Team team = board.getTeam(teamName);
                 if (team == null) team = board.registerNewTeam(teamName);
                 team.prefix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(playerTag(target))));
-                team.suffix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target)))));
+                team.suffix(LegacyComponentSerializer.legacySection().deserialize(
+                        safeTeamText(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target)))));
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
                 team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.ALWAYS);
-                // Garante que o nome esteja somente na equipe correta neste placar.
                 org.bukkit.scoreboard.Team previous = board.getEntryTeam(target.getName());
                 if (previous != null && previous != team) previous.removeEntry(target.getName());
                 if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
-                target.setCustomName(null);
-                target.setCustomNameVisible(false);
             }
-            // O placar é individual por visualizador para que cada cliente receba as mesmas tags.
+
+            // Limpa somente equipes antigas deste plugin, sem tocar nas equipes de outros plugins.
+            for (Team old : new ArrayList<>(board.getTeams())) {
+                if (old.getName().startsWith("cx") && !activeTeams.contains(old.getName())) old.unregister();
+            }
             if (viewer.getScoreboard() != board) viewer.setScoreboard(board);
         }
-        for (UUID id : new HashSet<>(nameplateBoards.keySet())) {
-            if (Bukkit.getPlayer(id) == null) nameplateBoards.remove(id);
+
+        for (UUID uuid : new HashSet<>(nameplateBoards.keySet())) {
+            if (Bukkit.getPlayer(uuid) == null) nameplateBoards.remove(uuid);
         }
         for (Player target : online) {
-            String prefix = playerTag(target);
-            target.setPlayerListName(prefix + " §f§l" + target.getName() + clanTag(target) + "§r");
+            target.setPlayerListName(playerTag(target) + " §f§l" + target.getName() + clanTag(target) + "§r");
+            target.setCustomName(null);
+            target.setCustomNameVisible(false);
         }
     }
 
@@ -1031,12 +1042,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         } else if (title.equals(plain(WARP_MENU))) {
             teleportWarp(p, name);
         } else if (title.equals(plain(TAG_ADMIN_MENU))) {
-            if (!p.hasPermission("csdprbsmc.admin")) { msg(p, "Você não tem permissão."); openMenu(p); return; }
+            if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Você não tem permissão."); openMenu(p); return; }
             UUID targetId = tagAdminTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target != null) { selectedTagTarget.put(p.getUniqueId(), targetId); openTagAdminEditMenu(p, target); }
         } else if (title.equals(plain(TAG_EDIT_MENU))) {
-            if (!p.hasPermission("csdprbsmc.admin")) { msg(p, "Você não tem permissão."); openMenu(p); return; }
+            if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Você não tem permissão."); openMenu(p); return; }
             UUID targetId = selectedTagTarget.get(p.getUniqueId());
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target == null) { msg(p, "O jogador saiu do servidor."); openTagAdminTargetMenu(p); return; }
@@ -1527,7 +1538,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         pendingSale.put(p.getUniqueId(), chosen.clone());
         ShopProduct product = SHOP_PRODUCTS.stream().filter(x -> x.material() == chosen.getType()).findFirst().orElse(null);
         if (product == null) return;
-        double total = Math.floor(shopPrice(product) * .5 * chosen.getAmount() * 100) / 100;
+        double total = Math.floor(sellUnitPrice(product) * chosen.getAmount() * 100) / 100;
         Inventory inv = Bukkit.createInventory(null, 27, SELL_CONFIRM);
         inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR VENDA"));
         inv.setItem(13, chosen.clone());
@@ -1853,7 +1864,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openTagAdminTargetMenu(Player admin) {
-        if (!admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
+        if (!admin.isOp() && !admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
         Inventory inv = Bukkit.createInventory(null, 54, TAG_ADMIN_MENU);
         Map<Integer, UUID> targets = new HashMap<>();
         int slot = 0;
