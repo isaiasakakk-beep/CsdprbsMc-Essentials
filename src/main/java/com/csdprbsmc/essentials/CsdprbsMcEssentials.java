@@ -593,23 +593,35 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
     private void applyCombatLog(Player quitter) {
         if (!inCombat(quitter)) return;
-        UUID opponentId = combatOpponent.get(quitter.getUniqueId()); Player opponent = opponentId == null ? null : Bukkit.getPlayer(opponentId);
+        UUID opponentId = combatOpponent.get(quitter.getUniqueId());
+        Player opponent = opponentId == null ? null : Bukkit.getPlayer(opponentId);
         Location at = quitter.getLocation();
-        for (ItemStack item : quitter.getInventory().getStorageContents()) if (item != null && !item.getType().isAir() && !isCompass(item)) at.getWorld().dropItemNaturally(at, item.clone());
+        for (ItemStack item : quitter.getInventory().getStorageContents()) if (item != null && !item.getType().isAir() && !isCompass(item) && !isAdminCompass(item)) at.getWorld().dropItemNaturally(at, item.clone());
         for (ItemStack item : quitter.getInventory().getArmorContents()) if (item != null && !item.getType().isAir()) at.getWorld().dropItemNaturally(at, item.clone());
-        ItemStack offhand = quitter.getInventory().getItemInOffHand(); if (offhand != null && !offhand.getType().isAir() && !isCompass(offhand)) at.getWorld().dropItemNaturally(at, offhand.clone());
-        quitter.getInventory().clear(); quitter.getInventory().setArmorContents(null); quitter.getInventory().setItemInOffHand(null);
+        ItemStack offhand = quitter.getInventory().getItemInOffHand();
+        if (offhand != null && !offhand.getType().isAir() && !isCompass(offhand) && !isAdminCompass(offhand)) at.getWorld().dropItemNaturally(at, offhand.clone());
+        quitter.getInventory().clear();
+        quitter.getInventory().setArmorContents(null);
+        quitter.getInventory().setItemInOffHand(null);
         if (opponent != null) {
-            double walletStolen = money(quitter);
-            String quitterBankPath = "players." + id(quitter) + ".bank";
-            double bankStolen = getConfig().getDouble(quitterBankPath, 0);
-            double stolen = walletStolen + bankStolen;
-            money(quitter, 0); getConfig().set(quitterBankPath, 0); saveConfig();
-            if (stolen > 0) addMoney(opponent, stolen);
-            String kp = "players." + id(opponent) + ".kills"; getConfig().set(kp, getConfig().getInt(kp) + 1);
-            addReputation(opponent, 1); addReputation(quitter, -1);
-            msg(opponent, "§a" + quitter.getName() + " fugiu do combate! Você venceu e recebeu os itens e $" + stolen + ".");
+            String kp = "players." + id(opponent) + ".kills";
+            getConfig().set(kp, getConfig().getInt(kp) + 1);
+            int streak = getConfig().getInt("players." + id(opponent) + ".killStreak", 0) + 1;
+            getConfig().set("players." + id(opponent) + ".killStreak", streak);
+            killStreaks.put(opponent.getUniqueId(), streak);
+            double reward = 100.0 + Math.max(0, streak - 1) * 25.0;
+            addMoney(opponent, reward);
+            addReputation(opponent, 1);
+            addReputation(quitter, -1);
+            msg(opponent, "§aVocê venceu o CombatLog e recebeu $" + String.format(Locale.US, "%.0f", reward) + "! Sequência: " + streak + ".");
+            for (int milestone : new int[]{10, 20, 35, 50, 75, 100}) if (streak == milestone) Bukkit.broadcastMessage("§c§l[SEQUÊNCIA] §e" + opponent.getName() + " alcançou " + milestone + " kills consecutivas!");
         }
+        int lost = getConfig().getInt("players." + id(quitter) + ".killStreak", 0);
+        if (lost > 0) Bukkit.broadcastMessage("§c" + (opponent == null ? "O CombatLog" : opponent.getName()) + " encerrou a sequência de " + quitter.getName() + " com " + lost + " kills!");
+        getConfig().set("players." + id(quitter) + ".killStreak", 0);
+        killStreaks.put(quitter.getUniqueId(), 0);
+        saveConfig();
+        refreshPlayerTags();
         Bukkit.broadcastMessage("§c" + quitter.getName() + " abandonou um combate e perdeu os itens!");
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
