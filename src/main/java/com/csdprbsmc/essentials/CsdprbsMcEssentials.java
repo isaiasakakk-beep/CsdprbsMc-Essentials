@@ -283,6 +283,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         npcTypeKey = new NamespacedKey(this, "ess_npc_type");
 
         Bukkit.getPluginManager().registerEvents(this, this);
+        checkForWorldReset();
         Bukkit.getScheduler().runTask(this, () -> {
             for (Player online : Bukkit.getOnlinePlayers()) { online.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard()); giveCompass(online); giveAdminCompass(online); updatePlayerTag(online); }
         });
@@ -2744,6 +2745,23 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         msg(target, "§cVocê agora está PROCURADO! Recompensa atual: $" + getConfig().getDouble(path + ".reward") + ".");
     }
 
+
+
+    private void checkForWorldReset() {
+        boolean changed = false;
+        for (World world : Bukkit.getWorlds()) {
+            String path = "world-identities." + world.getName();
+            String currentId = world.getUID().toString();
+            String previousId = getConfig().getString(path);
+            if (previousId != null && !previousId.equals(currentId)) changed = true;
+            getConfig().set(path, currentId);
+        }
+        saveConfig();
+        if (changed) {
+            getLogger().warning("Mudança no identificador de um mundo detectada. Limpando dados antigos dos jogadores.");
+            resetPlayerData(Bukkit.getConsoleSender());
+        }
+    }
 
     private boolean isAdminCompass(ItemStack item) {
         return item != null && item.getType() == Material.COMPASS && item.hasItemMeta()
