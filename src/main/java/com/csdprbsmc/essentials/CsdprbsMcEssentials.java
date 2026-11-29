@@ -111,6 +111,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, UUID> pendingPayTarget = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> selectedTagTarget = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, UUID>> tagAdminTargets = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, UUID>> adminStatMenuTargets = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> adminStatTargets = new ConcurrentHashMap<>();
     private static final String AUCTION_ITEM_MENU = "§e§lESCOLHA O ITEM";
     private static final String AUCTION_PRICE_MENU = "§e§lDEFINIR PREÇO";
     private record AuctionSelection(int sourceSlot, ItemStack item) {}
@@ -308,6 +310,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
         getServer().getScheduler().runTaskTimer(this, this::updateCombatTimers, 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, this::refreshNpcHolograms, 20L * 30, 20L * 30);
+        getServer().getScheduler().runTaskTimer(this, this::refreshAllNameplates, 20L * 5, 20L * 5);
+        // Primeiro aviso aos 70s; a contagem de 10s termina exatamente aos 80s.
+        getServer().getScheduler().runTaskTimer(this, this::startClearLagCountdown, 20L * 70, 20L * 80);
         getServer().getScheduler().runTaskTimer(this, this::saveConfig, 20L * 60 * 5, 20L * 60 * 5);
         getLogger().info("CsdprbsMc Essentials iniciado! Loja carregada com " + SHOP_PRODUCTS.size() + " itens.");
     }
@@ -438,6 +443,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             giveAdminCompass(p);
             killStreaks.put(p.getUniqueId(), getConfig().getInt("players." + id(p) + ".killStreak", 0));
             updatePlayerTag(p);
+            Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 20L);
+            Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 60L);
 
             getConfig().set(
                     "players." + id(p) + ".name",
@@ -670,12 +677,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private String playerTag(Player player) {
-        StringBuilder tags = new StringBuilder(memberTag());
         String custom = getConfig().getString("players." + id(player) + ".customTag");
+        // A tag personalizada substitui MEMBRO; nunca são exibidas as duas juntas.
         if (custom != null && !custom.isBlank()) {
-            tags.append(" ").append(org.bukkit.ChatColor.translateAlternateColorCodes('&', custom)).append("§r");
+            return org.bukkit.ChatColor.translateAlternateColorCodes('&', custom) + "§r";
         }
-        return tags.toString();
+        return memberTag();
     }
 
     private boolean hasValidClan(Player player) {
@@ -756,15 +763,21 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
             for (Player target : online) {
                 String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
-                Team team = board.registerNewTeam(teamName);
+                Team team = board.getTeam(teamName);
+                if (team == null) team = board.registerNewTeam(teamName);
                 team.prefix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(playerTag(target))));
                 team.suffix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target)))));
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
-                team.addEntry(target.getName());
+                team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.ALWAYS);
+                // Garante que o nome esteja somente na equipe correta neste placar.
+                org.bukkit.scoreboard.Team previous = board.getEntryTeam(target.getName());
+                if (previous != null && previous != team) previous.removeEntry(target.getName());
+                if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
                 target.setCustomName(null);
                 target.setCustomNameVisible(false);
             }
-            viewer.setScoreboard(board);
+            // O placar é individual por visualizador para que cada cliente receba as mesmas tags.
+            if (viewer.getScoreboard() != board) viewer.setScoreboard(board);
         }
         for (UUID id : new HashSet<>(nameplateBoards.keySet())) {
             if (Bukkit.getPlayer(id) == null) nameplateBoards.remove(id);
@@ -1347,6 +1360,34 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private double shopPrice(ShopProduct product) { return getConfig().getDouble("shop.prices." + product.material().name(), product.price()); }
     private boolean shopLimited(ShopProduct product) { return getConfig().getBoolean("shop.limited." + product.material().name(), product.limited()); }
 
+    // Recompra conservadora: redstone vale apenas 1% do preço de catálogo; demais itens, 25%.
+    // O limite diário impede qualquer farm automática de inflar a economia sem controle.
+    private double sellUnitPrice(ShopProduct product) {
+        double multiplier = product.category().equalsIgnoreCase("Redstone") ? 0.01 : 0.25;
+        return Math.max(0.01, Math.floor(shopPrice(product) * multiplier * 100.0) / 100.0);
+    }
+
+    private double dailySellLimit(Player player) {
+        return Math.max(0.0, getConfig().getDouble("shop.daily-sell-limit", 25000.0));
+    }
+
+    private double dailySellRemaining(Player player) {
+        String base = "players." + id(player);
+        String today = LocalDate.now().toString();
+        if (!today.equals(getConfig().getString(base + ".shopSellDate", ""))) {
+            getConfig().set(base + ".shopSellDate", today);
+            getConfig().set(base + ".shopSellTotal", 0.0);
+        }
+        return Math.max(0.0, dailySellLimit(player) - getConfig().getDouble(base + ".shopSellTotal", 0.0));
+    }
+
+    private void creditSale(Player player, double amount) {
+        if (amount <= 0 || !Double.isFinite(amount)) return;
+        String base = "players." + id(player);
+        getConfig().set(base + ".shopSellTotal", getConfig().getDouble(base + ".shopSellTotal", 0.0) + amount);
+        addMoney(player, amount);
+    }
+
     private ShopProduct findProduct(String name){return SHOP_PRODUCTS.stream().filter(product->product.name().equalsIgnoreCase(name)).findFirst().orElse(null);}
     private void openAllShopProducts(Player p, int requestedPage) {
         List<ShopProduct> products = SHOP_PRODUCTS.stream().sorted(Comparator.comparing(ShopProduct::name, String.CASE_INSENSITIVE_ORDER)).toList();
@@ -1454,7 +1495,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             ItemStack original = stack.clone();
             ItemStack display = stack.clone();
             ItemMeta meta = display.getItemMeta();
-            meta.setLore(List.of("§7Quantidade: §f" + stack.getAmount(), "§7Valor total: §a$" + (Math.floor(shopPrice(product) * .5 * stack.getAmount() * 100) / 100), "§eClique para selecionar"));
+            meta.setLore(List.of("§7Quantidade: §f" + stack.getAmount(), "§7Valor total: §a$" + (Math.floor(sellUnitPrice(product) * stack.getAmount() * 100) / 100), "§eClique para selecionar"));
             display.setItemMeta(meta);
             inv.setItem(slot, display);
             selections.put(slot, new SaleSelection(sourceSlot, original));
@@ -1522,29 +1563,51 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         ShopProduct product = SHOP_PRODUCTS.stream().filter(x -> x.material() == selected.getType()).findFirst().orElse(null);
         if (product == null) { msg(p, "§cEste item não é aceito pela loja."); openSellSelection(p); return; }
         int quantity = Math.min(selected.getAmount(), current.getAmount());
-        double total = Math.floor(shopPrice(product) * .5 * quantity * 100) / 100;
-        current.setAmount(current.getAmount() - quantity);
+        double unitPrice = sellUnitPrice(product);
+        double remaining = dailySellRemaining(p);
+        int allowed = Math.min(quantity, (int) Math.floor((remaining + 0.000001) / unitPrice));
+        if (allowed <= 0) {
+            msg(p, "§cLimite diário de vendas atingido ($" + String.format(Locale.US, "%.2f", dailySellLimit(p)) + ").");
+            openSellSelection(p);
+            return;
+        }
+        double total = Math.floor(unitPrice * allowed * 100.0) / 100.0;
+        current.setAmount(current.getAmount() - allowed);
         if (current.getAmount() <= 0) p.getInventory().setItem(actualSlot, null);
         else p.getInventory().setItem(actualSlot, current);
-        addMoney(p, total);
+        creditSale(p, total);
         p.updateInventory();
-        msg(p, "§aVocê vendeu " + quantity + "x " + product.name() + " por $" + total + ".");
+        msg(p, "§aVocê vendeu " + allowed + "x " + product.name() + " por $" + total + ".");
         openSellSelection(p);
     }
 
     private void sellAll(Player p) {
-        int sold = 0; double total = 0;
-        for (int slot = 0; slot < 36; slot++) {
+        int sold = 0;
+        double total = 0.0;
+        double remaining = dailySellRemaining(p);
+        for (int slot = 0; slot < 36 && remaining >= 0.01; slot++) {
             ItemStack item = p.getInventory().getItem(slot);
-            if (item == null || item.getType().isAir()) continue;
+            if (item == null || item.getType().isAir() || isCompass(item)) continue;
             ShopProduct product = SHOP_PRODUCTS.stream().filter(entry -> entry.material() == item.getType()).findFirst().orElse(null);
             if (product == null) continue;
-            sold += item.getAmount(); total += shopPrice(product) * 0.5 * item.getAmount();
-            p.getInventory().setItem(slot, null);
+            double unitPrice = sellUnitPrice(product);
+            int allowed = Math.min(item.getAmount(), (int) Math.floor((remaining + 0.000001) / unitPrice));
+            if (allowed <= 0) continue;
+            sold += allowed;
+            double lineTotal = Math.floor(unitPrice * allowed * 100.0) / 100.0;
+            total += lineTotal;
+            remaining -= lineTotal;
+            if (allowed >= item.getAmount()) p.getInventory().setItem(slot, null);
+            else item.setAmount(item.getAmount() - allowed);
         }
         total = Math.floor(total * 100.0) / 100.0;
-        if (sold == 0) { msg(p, "Você não possui itens aceitos pela loja."); return; }
-        addMoney(p, total); msg(p, "Você vendeu " + sold + " itens por $" + total + ".");
+        if (sold == 0) {
+            msg(p, "Você não possui itens aceitos ou atingiu o limite diário de vendas.");
+            return;
+        }
+        creditSale(p, total);
+        p.updateInventory();
+        msg(p, "Você vendeu " + sold + " itens por $" + total + ". Limite diário: $" + String.format(Locale.US, "%.2f", dailySellLimit(p)) + ".");
     }
 
     private void sendTpa(Player p, Player target, boolean targetComesToRequester) {
@@ -3010,6 +3073,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @EventHandler
     public void lojistaInteract(PlayerInteractEntityEvent event) {
+        if (npcTypeKey == null) return;
         String type = event.getRightClicked().getPersistentDataContainer().get(npcTypeKey, PersistentDataType.STRING);
         if ("lojista".equals(type)) {
             event.setCancelled(true);
@@ -3037,6 +3101,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(12, button(Material.PLAYER_HEAD, "§eJOGADORES ONLINE: " + Bukkit.getOnlinePlayers().size()));
         inv.setItem(14, button(Material.FIREWORK_ROCKET, "§6CONFIGURAR EVENTOS"));
         inv.setItem(16, button(Material.BARRIER, "§cRESETAR DADOS"));
+        inv.setItem(20, button(Material.NAME_TAG, "§eCONFIGURAR TAGS"));
+        inv.setItem(22, button(Material.GOLD_INGOT, "§6ZERAR KILLS / DINHEIRO"));
         p.openInventory(inv);
     }
 
@@ -3050,6 +3116,38 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (event.getSlot() == 12) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
             if (event.getSlot() == 14) openAdminEventsMenu(p);
             if (event.getSlot() == 16) openAdminResetConfirm(p);
+            if (event.getSlot() == 20) openTagAdminTargetMenu(p);
+            if (event.getSlot() == 22) openAdminStatTargetMenu(p);
+        } else if (title.equals("ZERAR DADOS DE JOGADOR")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 49) { p.closeInventory(); return; }
+            UUID targetId = adminStatMenuTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (target == null) { msg(p, "Jogador não está mais online."); openAdminStatTargetMenu(p); return; }
+            adminStatTargets.put(p.getUniqueId(), targetId);
+            openAdminStatChoiceMenu(p, target);
+        } else if (title.equals("ZERAR KILLS / DINHEIRO")) {
+            event.setCancelled(true);
+            UUID targetId = adminStatTargets.get(p.getUniqueId());
+            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (event.getSlot() == 22) { openAdminStatTargetMenu(p); return; }
+            if (target == null) { msg(p, "Jogador não está mais online."); openAdminStatTargetMenu(p); return; }
+            String base = "players." + targetId;
+            if (event.getSlot() == 11) {
+                getConfig().set(base + ".kills", 0);
+                getConfig().set(base + ".killStreak", 0);
+                killStreaks.put(targetId, 0);
+                msg(p, "Kills de " + target.getName() + " foram zeradas.");
+                msg(target, "§eSua quantidade de kills foi zerada pela administração.");
+            } else if (event.getSlot() == 15) {
+                getConfig().set(base + ".money", 0.0);
+                msg(p, "Dinheiro de " + target.getName() + " foi zerado.");
+                msg(target, "§eSeu dinheiro foi zerado pela administração.");
+            } else return;
+            saveConfig();
+            refreshPlayerTags();
+            refreshNpcHolograms();
+            openAdminStatTargetMenu(p);
         } else if (title.equals("BANIR JOGADOR")) {
             event.setCancelled(true);
             if (event.getSlot() == 49) { p.closeInventory(); return; }
@@ -3094,6 +3192,31 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         p.openInventory(inv);
     }
 
+    private void openAdminStatTargetMenu(Player p) {
+        if (!p.hasPermission("csdprbsmc.admin")) return;
+        Inventory inv = Bukkit.createInventory(null, 54, "ZERAR DADOS DE JOGADOR");
+        Map<Integer, UUID> targets = new HashMap<>();
+        int slot = 0;
+        for (Player target : Bukkit.getOnlinePlayers().stream().sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
+            if (slot >= 45) break;
+            inv.setItem(slot, playerHead(target, "§e" + target.getName()));
+            targets.put(slot, target.getUniqueId());
+            slot++;
+        }
+        adminStatMenuTargets.put(p.getUniqueId(), targets);
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+    private void openAdminStatChoiceMenu(Player p, Player target) {
+        Inventory inv = Bukkit.createInventory(null, 27, "ZERAR KILLS / DINHEIRO");
+        inv.setItem(4, playerHead(target, "§e" + target.getName()));
+        inv.setItem(11, button(Material.IRON_SWORD, "§cZERAR KILLS"));
+        inv.setItem(15, button(Material.GOLD_INGOT, "§6ZERAR DINHEIRO"));
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
     private void openAdminBanMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, "BANIR JOGADOR");
         int slot = 0;
@@ -3118,6 +3241,51 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(13, button(activeTreasure == null ? Material.BARRIER : Material.CHEST, activeTreasure == null ? "§cNenhum tesouro ativo" : "§a§lTESOURO ESCONDIDO ATIVO"));
         inv.setItem(15, button(Material.PAPER, "§e§lATUALIZAR"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+    }
+
+    private void startClearLagCountdown() {
+        for (int step = 0; step < 10; step++) {
+            final int number = 10 - step;
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                String color = number >= 6 ? "§e" : number >= 4 ? "§6" : "§c";
+                Bukkit.broadcastMessage(color + "§l● " + number);
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (number == 1) {
+                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.15f);
+                    } else {
+                        float pitch = Math.min(2.0f, 0.75f + (10 - number) * 0.12f);
+                        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, pitch);
+                    }
+                }
+            }, step * 20L);
+        }
+        Bukkit.getScheduler().runTaskLater(this, this::runClearLag, 200L);
+    }
+
+    private void runClearLag() {
+        int itemsRemoved = 0;
+        int entitiesRemoved = 0;
+        for (World world : Bukkit.getWorlds()) {
+            for (org.bukkit.entity.Entity entity : new ArrayList<>(world.getEntities())) {
+                if (entity instanceof org.bukkit.entity.Item dropped) {
+                    itemsRemoved += dropped.getItemStack().getAmount();
+                    dropped.remove();
+                    continue;
+                }
+                // NPCs nomeados, armor stands/hologramas, villagers e entidades marcadas nunca são removidos.
+                if (entity instanceof Player || entity instanceof org.bukkit.entity.ArmorStand
+                        || entity instanceof org.bukkit.entity.Villager
+                        || entity.getCustomName() != null
+                        || (npcTypeKey != null && entity.getPersistentDataContainer().has(npcTypeKey, PersistentDataType.STRING))) {
+                    continue;
+                }
+                if (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient) {
+                    entity.remove();
+                    entitiesRemoved++;
+                }
+            }
+        }
+        Bukkit.broadcastMessage("§6§l[CLEAR LAG] §e" + itemsRemoved + " itens removidos §7e §c" + entitiesRemoved + " entidades removidas.");
     }
 
     private void spawnTreasure() {
