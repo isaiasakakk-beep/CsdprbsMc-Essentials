@@ -687,7 +687,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void updatePlayerTag(Player player) {
         String prefix = playerTag(player);
         String rank = rankingTag(player);
-        tagCache.put(player.getUniqueId(), prefix + rank);
+        String balanceText = " §a$" + String.format(Locale.US, "%.0f", money(player));
+        tagCache.put(player.getUniqueId(), prefix + rank + balanceText);
 
         Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
         String teamName = "csd" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
@@ -703,7 +704,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
 
         team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefix));
-        String balanceSuffix = rank + " §a$" + String.format(Locale.US, "%.0f", money(player));
+        String balanceSuffix = rank + balanceText;
         team.suffix(LegacyComponentSerializer.legacySection().deserialize(balanceSuffix));
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
         org.bukkit.scoreboard.Objective healthObjective = board.getObjective("csd_health");
