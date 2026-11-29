@@ -729,7 +729,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.RED_BED, "§f§e§lHOME§f"));
         inv.setItem(12, button(Material.ENDER_EYE, "§f§6§lWARPS§f"));
         inv.setItem(13, button(Material.NAME_TAG, "§f§e§lCLANS§f"));
-        inv.setItem(14, button(Material.GOLD_INGOT, "§f§6§lRANKINGS§f"));
+        inv.setItem(14, button(Material.PLAYER_HEAD, "§f§6§lMEU PERFIL§f"));
         inv.setItem(15, button(Material.EMERALD, "§f§e§lLOJA/ECONOMIA§f"));
         inv.setItem(16, button(Material.WRITABLE_BOOK, "§f§6§lMISSÕES§f"));
         inv.setItem(19, button(Material.IRON_SWORD, "§f§e§lPROCURADOS§f"));
@@ -837,14 +837,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 case "HOME" -> openHomeMenu(p);
                 case "WARPS" -> openWarpMenu(p);
                 case "CLANS" -> openClanMenu(p);
-                case "RANKINGS" -> openRankingsMenu(p);
+                case "RANKINGS" -> openProfileMenu(p);
+                case "MEU PERFIL" -> openProfileMenu(p);
                 case "LOJA/ECONOMIA" -> openShop(p);
                 case "MISSÕES" -> openMissions(p);
                 case "BACK - VOLTAR AO LOCAL DA MORTE" -> teleportBack(p);
                 case "BACK - SEM LOCAL DISPONÍVEL" -> msg(p, "Você não tem um local de morte disponível. O BACK expira em 30 minutos.");
                 case "PROCURADOS" -> openBountyMenu(p);
                 case "CONTRATOS" -> openContractMenu(p);
-                case "TESOUROS" -> openTreasureMenu(p);
+                case "LOJA RÁPIDA" -> openShop(p);
                 case "LEILÃO" -> openAuction(p);
                 case "TROCAS" -> openTradeTargetMenu(p);
                 case "BANCO" -> openBankMenu(p);
