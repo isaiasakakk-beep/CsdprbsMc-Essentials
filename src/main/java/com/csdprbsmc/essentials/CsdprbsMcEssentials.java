@@ -652,6 +652,26 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return tags.toString();
     }
 
+    private String clanTag(Player player) {
+        String clan = getConfig().getString("players." + id(player) + ".clan");
+        if (clan == null || clan.isBlank()) return "";
+        String first = getConfig().getString("clans." + clan + ".color1", "§e");
+        String second = getConfig().getString("clans." + clan + ".color2", "§6");
+        StringBuilder styled = new StringBuilder(" §8[");
+        for (int i = 0; i < clan.length(); i++) {
+            styled.append(i % 2 == 0 ? first : second).append(clan.charAt(i));
+        }
+        return styled.append("§8]").toString();
+    }
+
+    private String compactMoney(double amount) {
+        double abs = Math.abs(amount);
+        if (abs >= 1_000_000_000) return String.format(Locale.US, "$%.2fB", amount / 1_000_000_000);
+        if (abs >= 1_000_000) return String.format(Locale.US, "$%.2fM", amount / 1_000_000);
+        if (abs >= 1_000) return String.format(Locale.US, "$%.2fk", amount / 1_000);
+        return String.format(Locale.US, "$%.2f", amount);
+    }
+
     private int rankOf(Player player, String stat) {
         ConfigurationSection players = getConfig().getConfigurationSection("players");
         if (players == null) return -1;
@@ -676,7 +696,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void updatePlayerTag(Player player) {
         String prefix = playerTag(player);
         String rank = rankingTag(player);
-        String balanceText = " §a$" + String.format(Locale.US, "%.2f", money(player));
+        String balanceText = " §a" + compactMoney(money(player));
         String overheadSuffix = clanTag(player) + rank + balanceText;
         tagCache.put(player.getUniqueId(), prefix);
 
