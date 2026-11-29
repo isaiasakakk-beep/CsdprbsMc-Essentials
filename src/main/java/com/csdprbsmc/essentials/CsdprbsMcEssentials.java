@@ -849,7 +849,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 case "HOME" -> openHomeMenu(p);
                 case "WARPS" -> openWarpMenu(p);
                 case "CLANS" -> openClanMenu(p);
-                case "RANKINGS" -> openProfileMenu(p);
                 case "MEU PERFIL" -> openProfileMenu(p);
                 case "LOJA/ECONOMIA" -> openShop(p);
                 case "MISSÕES" -> openMissions(p);
