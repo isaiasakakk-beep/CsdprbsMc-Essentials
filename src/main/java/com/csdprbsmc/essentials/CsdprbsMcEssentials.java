@@ -324,7 +324,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             case 6 -> openMissions(p);
             case 7 -> openBountyMenu(p);
             case 8 -> openContractMenu(p);
-            case 9 -> openTreasureMenu(p);
+            case 9 -> openShop(p);
             case 10 -> teleportBack(p);
             default -> { }
         }
@@ -610,7 +610,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String first = getConfig().getString("clans." + clan + ".color1", "§6");
             String second = getConfig().getString("clans." + clan + ".color2", "§e");
             String upper = clan.toUpperCase(Locale.ROOT);
-            StringBuilder styled = new StringBuilder(" §8[;
+            StringBuilder styled = new StringBuilder(" §8[");
             for (int i = 0; i < upper.length(); i++) {
                 String color = i % 2 == 0 ? first : second;
                 styled.append("§l").append(color).append(upper.charAt(i));
