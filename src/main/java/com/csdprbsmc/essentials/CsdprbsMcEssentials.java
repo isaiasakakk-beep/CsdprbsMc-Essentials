@@ -660,13 +660,19 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
 
         team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefix));
-        team.suffix(LegacyComponentSerializer.legacySection().deserialize(rank));
+        String balanceSuffix = rank + " §a$" + String.format(Locale.US, "%.0f", money(player));
+        team.suffix(LegacyComponentSerializer.legacySection().deserialize(balanceSuffix));
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
+        org.bukkit.scoreboard.Objective healthObjective = board.getObjective("csd_health");
+        if (healthObjective == null) {
+            healthObjective = board.registerNewObjective("csd_health", org.bukkit.scoreboard.Criteria.HEALTH, Component.text("❤"));
+        }
+        healthObjective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
         if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
 
         player.setCustomName(null);
         player.setCustomNameVisible(false);
-        player.setPlayerListName(prefix + " §f§l" + player.getName() + rank + "§r");
+        player.setPlayerListName(prefix + " §f§l" + player.getName() + rank + " §a$" + String.format(Locale.US, "%.0f", money(player)) + "§r");
     }
 
     private void refreshPlayerTags() {
