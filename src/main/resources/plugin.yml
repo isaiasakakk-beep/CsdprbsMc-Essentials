@@ -1,5 +1,5 @@
 name: CsdprbsMcEssentials
-version: 1.5.0
+version: 1.6.0
 main: com.csdprbsmc.essentials.CsdprbsMcEssentials
 api-version: '26.3'
 author: CsdprbsMc
@@ -24,7 +24,6 @@ commands:
   missions:
   procurados:
   contratos:
-  tesouro:
   topmoney:
   topkills:
   setmoney:
