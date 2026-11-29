@@ -1007,6 +1007,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else { ShopProduct product = findProduct(name); if (product != null) buyProduct(p, product, event.isShiftClick() ? 16 : 1); }
         } else if (title.equals(plain(SHOP_CATEGORIES))) {
             if (name.equals("TODOS OS ITENS")) openAllShopProducts(p, 0);
+            else if (name.equals("VENDER ITEM DO INVENTÁRIO")) openSellSelection(p);
+            else if (name.equals("VENDER TUDO")) sellAll(p);
             else openShopCategory(p, name);
         } else if (title.startsWith(plain(SHOP_CATEGORY_PREFIX))) {
             String categoryPage = title.substring(plain(SHOP_CATEGORY_PREFIX).length());
@@ -1231,6 +1233,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23};
         for (int i = 0; i < SHOP_CATEGORIES_LIST.size(); i++) inv.setItem(slots[i], button(icons[i], "§e§l" + SHOP_CATEGORIES_LIST.get(i)));
         inv.setItem(25, button(Material.CHEST, "§e§lTODOS OS ITENS"));
+        inv.setItem(29, button(Material.GOLD_INGOT, "§a§lVENDER ITEM DO INVENTÁRIO"));
+        inv.setItem(30, button(Material.CHEST, "§a§lVENDER TUDO"));
         inv.setItem(31, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
     }
 
