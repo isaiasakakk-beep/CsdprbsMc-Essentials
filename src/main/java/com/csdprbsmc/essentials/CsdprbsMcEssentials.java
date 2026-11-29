@@ -1630,7 +1630,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openClanMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, CLANS);
-        String ownClan = getConfig().getString("players." + id(p) + ".clan");
+        String ownClan = hasValidClan(p) ? getConfig().getString("players." + id(p) + ".clan") : null;
         inv.setItem(10, button(Material.NAME_TAG, "§e§lCRIAR CLAN"));
         inv.setItem(11, button(Material.PLAYER_HEAD, "§a§lCONVIDAR JOGADOR"));
         inv.setItem(12, button(Material.BOOKSHELF, "§b§lCLANS DISPONÍVEIS"));
@@ -1651,7 +1651,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String clan = getConfig().getString("players." + id(p) + ".clan");
         if (clan == null || !id(p).equals(getConfig().getString("clans." + clan + ".leader"))) { msg(p, "Somente o líder de um clan pode convidar jogadores."); openClanMenu(p); return; }
         List<? extends Player> candidates = Bukkit.getOnlinePlayers().stream().filter(target -> !target.equals(p)
-                && getConfig().getString("players." + id(target) + ".clan") == null)
+                && !hasValidClan(target))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
         Inventory inv = Bukkit.createInventory(null, 54, CLAN_INVITE_MENU);
         int slot = 0;
