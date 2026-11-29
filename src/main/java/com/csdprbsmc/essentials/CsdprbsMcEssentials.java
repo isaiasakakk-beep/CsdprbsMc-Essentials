@@ -403,6 +403,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         event.quitMessage(LegacyComponentSerializer.legacySection().deserialize(playerTag(leavingPlayer) + " §f§l" + leavingPlayer.getName() + clanTag(leavingPlayer) + " §esaiu do servidor."));
         UUID leaving = leavingPlayer.getUniqueId();
         tagCache.remove(leaving);
+        Bukkit.getScheduler().runTask(this, this::refreshAllNameplates);
         cancelTrade(event.getPlayer(), "Um jogador saiu do servidor.");
         applyCombatLog(event.getPlayer());
         combatUntil.remove(leaving); combatOpponent.remove(leaving);
@@ -736,7 +737,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         for (Player viewer : online) {
             Scoreboard board = nameplateBoards.computeIfAbsent(viewer.getUniqueId(), key -> Bukkit.getScoreboardManager().getNewScoreboard());
             for (Team old : new ArrayList<>(board.getTeams())) {
-                if (old.getName().startsWith("csd")) old.unregister();
+                if (old.getName().startsWith("cx")) old.unregister();
             }
             org.bukkit.scoreboard.Objective health = board.getObjective("csd_health");
             if (health != null) health.unregister();
@@ -745,7 +746,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             health.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
 
             for (Player target : online) {
-                String teamName = "c" + target.getUniqueId().toString().replace("-", "").substring(0, 15);
+                String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
                 Team team = board.registerNewTeam(teamName);
                 team.prefix(LegacyComponentSerializer.legacySection().deserialize(playerTag(target)));
                 team.suffix(LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target))));
