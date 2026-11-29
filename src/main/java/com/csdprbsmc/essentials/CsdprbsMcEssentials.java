@@ -2909,7 +2909,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (event.getSlot() == 10) openAdminBanMenu(p);
             if (event.getSlot() == 12) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
             if (event.getSlot() == 14) openAdminEventsMenu(p);
-            if (event.getSlot() == 16) msg(p, "Para resetar, confirme com /ess reset confirmar");
+            if (event.getSlot() == 16) openAdminResetConfirm(p);
         } else if (title.equals("BANIR JOGADOR")) {
             event.setCancelled(true);
             ItemStack clicked = event.getCurrentItem();
@@ -2921,6 +2921,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             target.kickPlayer("§cVocê foi banido do servidor.");
             msg(p, target.getName() + " foi banido.");
             p.closeInventory();
+        } else if (title.equals("CONFIRMAR RESET")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 11) { resetPlayerData(p); p.closeInventory(); }
+            else if (event.getSlot() == 15) { p.closeInventory(); msg(p, "Reset cancelado."); }
         } else if (title.equals("ADMIN EVENTOS")) {
             event.setCancelled(true);
             if (event.getSlot() == 11) {
@@ -2937,6 +2941,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 p.closeInventory();
             }
         }
+    }
+
+
+    private void openAdminResetConfirm(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, "CONFIRMAR RESET");
+        inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR RESET"));
+        inv.setItem(13, button(Material.BARRIER, "§cApaga dados de jogadores"));
+        inv.setItem(15, button(Material.RED_WOOL, "§c§lCANCELAR"));
+        p.openInventory(inv);
     }
 
     private void openAdminBanMenu(Player p) {
