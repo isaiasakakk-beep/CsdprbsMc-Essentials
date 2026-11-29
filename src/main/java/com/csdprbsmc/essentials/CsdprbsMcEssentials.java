@@ -478,9 +478,27 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @EventHandler
     public void dragCompass(InventoryDragEvent event) {
-        if (isCompass(event.getOldCursor())) {
+        if (isCompass(event.getOldCursor()) || isAdminCompass(event.getOldCursor())) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler
+    public void protectAdminCompassInventory(InventoryClickEvent event) {
+        if (isAdminCompass(event.getCurrentItem()) || isAdminCompass(event.getCursor())
+                || (event.getHotbarButton() >= 0 && isAdminCompass(event.getWhoClicked().getInventory().getItem(event.getHotbarButton())))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void protectAdminCompassDeath(PlayerDeathEvent event) {
+        event.getDrops().removeIf(this::isAdminCompass);
+    }
+
+    @EventHandler
+    public void restoreAdminCompassRespawn(PlayerRespawnEvent event) {
+        Bukkit.getScheduler().runTask(this, () -> giveAdminCompass(event.getPlayer()));
     }
 
     @EventHandler
