@@ -2031,7 +2031,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
         switch (cmd) {
             case "ess" -> {
-                if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("npc")) {
+                    if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Sem permissão."); return true; }
+                    handleNpcCommand(p, args);
+                } else if (args.length >= 1 && args[0].equalsIgnoreCase("reset")) {
+                    if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Sem permissão."); return true; }
+                    if (args.length < 2 || !args[1].equalsIgnoreCase("confirmar")) msg(p, "§cATENÇÃO: /ess reset confirmar limpa dados de jogadores, dinheiro, kills, homes, warps e clans. Faça backup antes.");
+                    else resetPlayerData(p);
+                } else if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
                     try { handleMainMenuChoice(p, Integer.parseInt(args[1])); }
                     catch (NumberFormatException ex) { msg(p, "Opção inválida."); }
                 } else openMenu(p);
