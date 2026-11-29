@@ -315,7 +315,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             case 1 -> openHomeMenu(p);
             case 2 -> openWarpMenu(p);
             case 3 -> openClanMenu(p);
-            case 4 -> { showTop(p, "kills"); showTop(p, "money"); }
+            case 4 -> msg(p, "Consulte os hologramas Top Kills e Top Money.");
             case 5 -> openShop(p);
             case 6 -> openMissions(p);
             case 7 -> openBountyMenu(p);
@@ -2253,7 +2253,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
             case "contratos" -> openContractMenu(p);
 
-            case "tesouro" -> openTreasureMenu(p);
+            case "tesouro" -> msg(p, "O sistema de tesouros foi removido.");
 
             case "missions" -> openMissions(p);
 
