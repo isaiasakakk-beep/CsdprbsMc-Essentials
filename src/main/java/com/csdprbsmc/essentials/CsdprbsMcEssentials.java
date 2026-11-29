@@ -347,6 +347,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         getConfig().set("players." + id(p) + ".money", amount);
         saveConfig();
         refreshPlayerTags();
+        refreshNpcHolograms();
     }
 
     private void addMoney(Player p, double amount) {
