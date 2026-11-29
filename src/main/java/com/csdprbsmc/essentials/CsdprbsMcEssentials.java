@@ -398,7 +398,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @EventHandler
     public void quit(PlayerQuitEvent event) {
-        UUID leaving = event.getPlayer().getUniqueId();
+        Player leavingPlayer = event.getPlayer();
+        event.quitMessage(LegacyComponentSerializer.legacySection().deserialize(playerTag(leavingPlayer) + " §f§l" + leavingPlayer.getName() + clanTag(leavingPlayer) + " §esaiu do servidor."));
+        UUID leaving = leavingPlayer.getUniqueId();
         tagCache.remove(leaving);
         cancelTrade(event.getPlayer(), "Um jogador saiu do servidor.");
         applyCombatLog(event.getPlayer());
@@ -426,6 +428,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler
     public void join(PlayerJoinEvent event) {
         Player p = event.getPlayer();
+        event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(playerTag(p) + " §f§l" + p.getName() + clanTag(p) + " §eentrou no servidor."));
 
         Bukkit.getScheduler().runTask(this, () -> {
             p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
@@ -1158,6 +1161,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else if (name.equals("INFORMAÇÕES DO CLAN")) openClanInfoMenu(p);
             else if (name.equals("GERENCIAR CLAN")) openClanManageMenu(p);
             else if (name.equals("SAIR DO CLAN")) clanCommand(p, new String[]{"sair"});
+            else if (name.equals("EDITAR CLAN")) {
+                String clan = getConfig().getString("players." + id(p) + ".clan");
+                if (clan == null || !id(p).equals(getConfig().getString("clans." + clan + ".leader"))) { msg(p, "Somente o líder pode editar o clan."); return; }
+                pendingClanRename.add(p.getUniqueId()); msg(p, "Digite no chat o novo nome do clan (3 a 16 caracteres: letras, números e _).");
+            }
         }
     }
 
