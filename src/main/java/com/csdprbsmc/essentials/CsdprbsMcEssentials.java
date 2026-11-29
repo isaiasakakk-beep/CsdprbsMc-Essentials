@@ -69,6 +69,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final String CONTRACT_MENU = "§8§lCONTRATOS";
     private static final String TREASURE_MENU = "§8§lTESOUROS";
     private Location activeTreasure;
+    private final Map<UUID, Integer> killStreaks = new ConcurrentHashMap<>();
 
     private NamespacedKey compassKey;
 
@@ -487,17 +488,16 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
             getConfig().set(path, getConfig().getInt(path) + 1);
             saveConfig();
-            addMoney(killer, 10);
+            int streak = killStreaks.merge(killer.getUniqueId(), 1, Integer::sum);
+            double reward = 100.0 + Math.max(0, streak - 1) * 25.0;
+            addMoney(killer, reward);
             refreshPlayerTags();
-            msg(killer, "Você ganhou §a$10 §fe uma kill!");
-            double walletStolen = money(victim);
-            String victimBankPath = "players." + id(victim) + ".bank";
-            double bankStolen = getConfig().getDouble(victimBankPath, 0);
-            double stolen = walletStolen + bankStolen;
-            money(victim, 0); getConfig().set(victimBankPath, 0); saveConfig();
-            if (stolen > 0) { addMoney(killer, stolen); msg(killer, "Você roubou §a$" + stolen + " de " + victim.getName() + " (carteira + banco)."); }
+            msg(killer, "Você ganhou §a$" + String.format(Locale.US, "%.0f", reward) + " §fpor uma kill! Sequência: " + streak);
+            for (int milestone : new int[]{10, 20, 35, 50, 75, 100}) if (streak == milestone) Bukkit.broadcastMessage("§c§l[SEQUÊNCIA] §e" + killer.getName() + " alcançou " + milestone + " kills consecutivas!");
             addReputation(killer, 1); addReputation(victim, -1);
-            msg(victim, "§cVocê morreu! Você perdeu seu dinheiro roubado por " + killer.getName() + ". Tente recuperá-lo matando ela de volta!");
+            int lost = killStreaks.getOrDefault(victim.getUniqueId(), 0);
+            if (lost > 0) Bukkit.broadcastMessage("§c" + killer.getName() + " derrotou " + victim.getName() + " e encerrou sua sequência de " + lost + " kills!");
+            killStreaks.put(victim.getUniqueId(), 0);
             combatUntil.remove(victim.getUniqueId()); combatUntil.remove(killer.getUniqueId());
             combatOpponent.remove(victim.getUniqueId()); combatOpponent.remove(killer.getUniqueId());
         }
