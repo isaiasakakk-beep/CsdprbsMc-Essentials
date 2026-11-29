@@ -732,6 +732,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         refreshAllNameplates();
     }
 
+    private String safeTeamText(String text) {
+        if (text == null) return "";
+        String value = text;
+        if (value.length() > 64) value = value.substring(0, 64);
+        if (!value.isEmpty() && value.charAt(value.length() - 1) == '§') value = value.substring(0, value.length() - 1);
+        return value;
+    }
+
     private void refreshAllNameplates() {
         if (Bukkit.getScoreboardManager() == null) return;
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
@@ -749,8 +757,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             for (Player target : online) {
                 String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
                 Team team = board.registerNewTeam(teamName);
-                team.prefix(LegacyComponentSerializer.legacySection().deserialize(playerTag(target)));
-                team.suffix(LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target))));
+                team.prefix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(playerTag(target))));
+                team.suffix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target)))));
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
                 team.addEntry(target.getName());
                 target.setCustomName(null);
