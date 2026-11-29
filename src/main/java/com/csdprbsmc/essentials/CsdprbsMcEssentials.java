@@ -23,6 +23,7 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 
@@ -776,6 +777,25 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler
     public void formatChat(AsyncChatEvent event) {
         Player source = event.getPlayer();
+        if (pendingClanRename.contains(source.getUniqueId())) {
+            event.setCancelled(true);
+            String newName = PlainTextComponentSerializer.plainText().serialize(event.message()).trim().toLowerCase(Locale.ROOT);
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (!pendingClanRename.remove(source.getUniqueId())) return;
+                String oldClan = getConfig().getString("players." + id(source) + ".clan");
+                if (oldClan == null || !id(source).equals(getConfig().getString("clans." + oldClan + ".leader"))) { msg(source, "Você não é mais líder desse clan."); return; }
+                if (!newName.matches("[a-z0-9_]{3,16}")) { msg(source, "Nome inválido. Use 3 a 16 letras, números e _."); return; }
+                if (getConfig().contains("clans." + newName)) { msg(source, "Já existe um clan com esse nome."); return; }
+                ConfigurationSection section = getConfig().getConfigurationSection("clans." + oldClan);
+                if (section == null) { msg(source, "Clan não encontrado."); return; }
+                Map<String, Object> data = new HashMap<>(section.getValues(true));
+                getConfig().set("clans." + oldClan, null);
+                for (Map.Entry<String, Object> entry : data.entrySet()) getConfig().set("clans." + newName + "." + entry.getKey(), entry.getValue());
+                for (String member : getConfig().getStringList("clans." + newName + ".members")) getConfig().set("players." + member + ".clan", newName);
+                saveConfig(); refreshPlayerTags(); msg(source, "Clan renomeado para " + newName + "."); openClanMenu(source);
+            });
+            return;
+        }
         String prefix = tagCache.getOrDefault(source.getUniqueId(), memberTag());
         event.renderer((player, displayName, message, viewer) ->
                 LegacyComponentSerializer.legacySection()
