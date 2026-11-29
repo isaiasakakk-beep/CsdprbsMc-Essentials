@@ -72,6 +72,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, Integer> killStreaks = new ConcurrentHashMap<>();
 
     private NamespacedKey compassKey;
+    private NamespacedKey adminCompassKey;
+    private NamespacedKey npcTypeKey;
 
     private static final String MENU = "§6§lCSDPRBSMC";
     private static final String SHOP = "§e§lLOJA";
@@ -277,6 +279,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         saveDefaultConfig();
 
         compassKey = new NamespacedKey(this, "main_compass");
+        adminCompassKey = new NamespacedKey(this, "admin_compass");
+        npcTypeKey = new NamespacedKey(this, "ess_npc_type");
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTask(this, () -> {
@@ -298,8 +302,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
         }
 
-        getServer().getScheduler().runTaskTimer(this, this::spawnTreasure, 20L * 60 * 30, 20L * 60 * 30);
         getServer().getScheduler().runTaskTimer(this, this::updateCombatTimers, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, this::refreshNpcHolograms, 20L * 30, 20L * 30);
         getServer().getScheduler().runTaskTimer(this, this::saveConfig, 20L * 60 * 5, 20L * 60 * 5);
         getLogger().info("CsdprbsMc Essentials iniciado! Loja carregada com " + SHOP_PRODUCTS.size() + " itens.");
     }
@@ -423,6 +427,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Bukkit.getScheduler().runTask(this, () -> {
             p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
             giveCompass(p);
+            giveAdminCompass(p);
             updatePlayerTag(p);
 
             getConfig().set(
