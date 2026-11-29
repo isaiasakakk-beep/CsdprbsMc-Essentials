@@ -428,6 +428,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
             giveCompass(p);
             giveAdminCompass(p);
+            killStreaks.put(p.getUniqueId(), getConfig().getInt("players." + id(p) + ".killStreak", 0));
             updatePlayerTag(p);
 
             getConfig().set(
@@ -529,6 +530,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             combatOpponent.remove(victim.getUniqueId()); combatOpponent.remove(killer.getUniqueId());
         }
 
+        if (killer == null || killer.equals(victim)) {
+            int lost = getConfig().getInt("players." + id(victim) + ".killStreak", 0);
+            if (lost > 0) Bukkit.broadcastMessage("§c" + victim.getName() + " perdeu sua sequência de " + lost + " kills ao morrer.");
+            killStreaks.put(victim.getUniqueId(), 0);
+            getConfig().set("players." + id(victim) + ".killStreak", 0);
+            saveConfig();
+        }
         combatUntil.remove(victim.getUniqueId()); combatOpponent.remove(victim.getUniqueId());
         if (killer != null) { combatUntil.remove(killer.getUniqueId()); combatOpponent.remove(killer.getUniqueId()); }
 
