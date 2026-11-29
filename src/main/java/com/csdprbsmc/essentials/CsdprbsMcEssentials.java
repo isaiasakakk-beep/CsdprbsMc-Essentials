@@ -2759,7 +2759,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         saveConfig();
         if (changed) {
-            getLogger().warning("Mudança no identificador de um mundo detectada. Limpando dados antigos dos jogadores.");
+            getLogger().warning("Mudança no identificador de um mundo detectada. Limpando dados antigos dos jogadores e referências de NPCs do mapa anterior.");
+            getConfig().set("managed-npcs", null);
             resetPlayerData(Bukkit.getConsoleSender());
         }
     }
