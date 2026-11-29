@@ -530,7 +530,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private String memberTag() {
-        return "§6§l[§e§lMEMBRO§6§l]";
+        return "§8[§e§lM§6§lE§e§lM§6§lB§e§lR§6§lO§8]";
     }
 
     private void addReputation(Player player, int amount) {
@@ -605,12 +605,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String first = getConfig().getString("clans." + clan + ".color1", "§6");
             String second = getConfig().getString("clans." + clan + ".color2", "§e");
             String upper = clan.toUpperCase(Locale.ROOT);
-            StringBuilder styled = new StringBuilder(" §6§l[");
+            StringBuilder styled = new StringBuilder(" §8[;
             for (int i = 0; i < upper.length(); i++) {
                 String color = i % 2 == 0 ? first : second;
                 styled.append("§l").append(color).append(upper.charAt(i));
             }
-            tags.append(styled).append("§6§l]");
+            tags.append(styled).append("§8]");
         }
         return tags.toString();
     }
@@ -631,10 +631,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private String rankingTag(Player player) {
         int kills = rankOf(player, "kills"), money = rankOf(player, "money");
         String tag = "";
-        int best = Integer.MAX_VALUE;
-        if (kills > 0 && kills <= 3) best = Math.min(best, kills);
-        if (money > 0 && money <= 3) best = Math.min(best, money);
-        if (best != Integer.MAX_VALUE) tag += " §6§l[TOP " + best + "]";
+        if (money > 0 && money <= 10) tag += " §6§lTOP " + money + " $";
+        if (kills > 0 && kills <= 10) tag += " §c§lTOP " + kills + " ⚔";
         return tag;
     }
 
