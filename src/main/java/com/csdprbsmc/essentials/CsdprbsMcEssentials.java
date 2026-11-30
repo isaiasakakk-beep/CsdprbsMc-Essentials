@@ -3462,7 +3462,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (entity == null || !entity.isValid() || entity.isDead()) continue;
             processed++;
             if (entity instanceof org.bukkit.entity.Item dropped) {
-                if (isProtectedClearLagEntity(entity)) continue;
+                if (isProtectedClearLagEntity(entity) || isProtectedItemStack(dropped.getItemStack())) continue;
                 clearLagItemsRemoved += dropped.getItemStack().getAmount();
                 dropped.remove();
                 continue;
@@ -3474,6 +3474,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
         }
         if (clearLagEntities.isEmpty() && clearLagChunks.isEmpty()) finishClearLag();
+    }
+
+    private boolean isProtectedItemStack(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) return false;
+        ItemMeta meta = stack.getItemMeta();
+        return meta.hasDisplayName() || meta.hasLore() || meta.hasEnchants()
+                || !meta.getPersistentDataContainer().getKeys().isEmpty();
     }
 
     private boolean isProtectedClearLagEntity(org.bukkit.entity.Entity entity) {
