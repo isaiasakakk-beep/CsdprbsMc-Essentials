@@ -732,12 +732,31 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return -1;
     }
 
-    private String rankingTag(Player player) {
-        int kills = rankOf(player, "kills"), money = rankOf(player, "money");
-        String tag = "";
-        if (money > 0 && money <= 10) tag += " §6§lTOP " + money + " $";
-        if (kills > 0 && kills <= 10) tag += " §c§lTOP " + kills + " ⚔";
-        return tag;
+    // Calcula os rankings uma única vez por atualização, não uma vez por jogador/visualizador.
+    // Isso evita o custo cúbico que existia ao reconstruir todas as placas de nome.
+    private Map<String, Integer> buildRanks(String stat) {
+        ConfigurationSection players = getConfig().getConfigurationSection("players");
+        if (players == null) return Map.of();
+        List<Map.Entry<String, Double>> sorted = new ArrayList<>();
+        for (String uuid : players.getKeys(false)) {
+            double value = getConfig().getDouble("players." + uuid + "." + stat, 0.0);
+            if (value > 0) sorted.add(Map.entry(uuid, value));
+        }
+        sorted.sort(Map.Entry.<String, Double>comparingByValue().reversed()
+                .thenComparing(Map.Entry::getKey));
+        Map<String, Integer> ranks = new HashMap<>();
+        for (int i = 0; i < sorted.size(); i++) ranks.put(sorted.get(i).getKey(), i + 1);
+        return ranks;
+    }
+
+    private String rankingTag(Player player, Map<String, Integer> moneyRanks, Map<String, Integer> killRanks) {
+        String playerId = id(player);
+        int money = moneyRanks.getOrDefault(playerId, -1);
+        int kills = killRanks.getOrDefault(playerId, -1);
+        StringBuilder tag = new StringBuilder();
+        if (money > 0 && money <= 10) tag.append(" §6§lTOP ").append(money).append(" $");
+        if (kills > 0 && kills <= 10) tag.append(" §c§lTOP ").append(kills).append(" ⚔");
+        return tag.toString();
     }
 
     private final Map<UUID, Scoreboard> nameplateBoards = new ConcurrentHashMap<>();
@@ -757,9 +776,21 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void refreshAllNameplates() {
         if (Bukkit.getScoreboardManager() == null) return;
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        if (online.isEmpty()) return;
+
+        // Snapshot por UUID: cada jogador recebe seus próprios dados, sem reutilizar
+        // prefixos/sufixos de outro jogador e sem recalcular rankings dentro dos loops.
+        Map<String, Integer> moneyRanks = buildRanks("money");
+        Map<String, Integer> killRanks = buildRanks("kills");
+        Map<UUID, String> prefixes = new HashMap<>();
+        Map<UUID, String> suffixes = new HashMap<>();
         Set<String> activeTeams = new HashSet<>();
         for (Player target : online) {
-            activeTeams.add("cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14));
+            String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
+            activeTeams.add(teamName);
+            prefixes.put(target.getUniqueId(), safeTeamText(playerTag(target)));
+            suffixes.put(target.getUniqueId(), safeTeamText(clanTag(target)
+                    + rankingTag(target, moneyRanks, killRanks) + " §a" + compactMoney(money(target))));
         }
 
         for (Player viewer : online) {
@@ -779,17 +810,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
                 Team team = board.getTeam(teamName);
                 if (team == null) team = board.registerNewTeam(teamName);
-                team.prefix(LegacyComponentSerializer.legacySection().deserialize(safeTeamText(playerTag(target))));
-                team.suffix(LegacyComponentSerializer.legacySection().deserialize(
-                        safeTeamText(clanTag(target) + rankingTag(target) + " §a" + compactMoney(money(target)))));
+                team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefixes.get(target.getUniqueId())));
+                team.suffix(LegacyComponentSerializer.legacySection().deserialize(suffixes.get(target.getUniqueId())));
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
                 team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.ALWAYS);
-                org.bukkit.scoreboard.Team previous = board.getEntryTeam(target.getName());
+                Team previous = board.getEntryTeam(target.getName());
                 if (previous != null && previous != team) previous.removeEntry(target.getName());
                 if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
             }
 
-            // Limpa somente equipes antigas deste plugin, sem tocar nas equipes de outros plugins.
             for (Team old : new ArrayList<>(board.getTeams())) {
                 if (old.getName().startsWith("cx") && !activeTeams.contains(old.getName())) old.unregister();
             }
@@ -800,7 +829,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (Bukkit.getPlayer(uuid) == null) nameplateBoards.remove(uuid);
         }
         for (Player target : online) {
-            target.setPlayerListName(playerTag(target) + " §f§l" + target.getName() + clanTag(target) + "§r");
+            target.setPlayerListName(prefixes.get(target.getUniqueId()) + " §f§l"
+                    + target.getName() + clanTag(target) + "§r");
             target.setCustomName(null);
             target.setCustomNameVisible(false);
         }
@@ -842,10 +872,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             });
             return;
         }
-        String prefix = tagCache.getOrDefault(source.getUniqueId(), memberTag());
+        // Captura os dados do autor no evento e não usa cache compartilhado/stale.
+        String prefix = playerTag(source);
+        String authorName = source.getName();
+        String authorClan = clanTag(source);
         event.renderer((player, displayName, message, viewer) ->
                 LegacyComponentSerializer.legacySection()
-                        .deserialize(prefix + " §f§l" + player.getName() + clanTag(player) + "§r: ")
+                        .deserialize(prefix + " §f§l" + authorName + authorClan + "§r: ")
                         .append(message));
     }
 
