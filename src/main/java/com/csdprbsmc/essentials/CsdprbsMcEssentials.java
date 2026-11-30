@@ -112,6 +112,17 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, UUID> selectedTagTarget = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, UUID>> tagAdminTargets = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, UUID>> adminStatMenuTargets = new ConcurrentHashMap<>();
+
+    private final Map<UUID, UUID> adminInventoryTargets = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, UUID>> adminInventoryTargetSlots = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, String>> adminUnbanTargets = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> adminUnbanPages = new ConcurrentHashMap<>();
+    private final Queue<org.bukkit.Chunk> clearLagChunks = new ArrayDeque<>();
+    private final Queue<org.bukkit.entity.Entity> clearLagEntities = new ArrayDeque<>();
+    private boolean clearLagRunning = false;
+    private int clearLagItemsRemoved = 0;
+    private int clearLagEntitiesRemoved = 0;
+    private int clearLagTaskId = -1;
     private final Map<UUID, UUID> adminStatTargets = new ConcurrentHashMap<>();
     private static final String AUCTION_ITEM_MENU = "§e§lESCOLHA O ITEM";
     private static final String AUCTION_PRICE_MENU = "§e§lDEFINIR PREÇO";
@@ -316,8 +327,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         getServer().getScheduler().runTaskTimer(this, this::updateCombatTimers, 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, this::refreshNpcHolograms, 20L * 30, 20L * 30);
         getServer().getScheduler().runTaskTimer(this, this::refreshAllNameplates, 20L * 5, 20L * 5);
-        // Primeiro aviso aos 70s; a contagem de 10s termina exatamente aos 80s.
-        getServer().getScheduler().runTaskTimer(this, this::startClearLagCountdown, 20L * 70, 20L * 80);
+        // Contagem começa aos 110s; a limpeza inicia aos 120s e repete a cada 120s.
+        getServer().getScheduler().runTaskTimer(this, this::startClearLagCountdown, 20L * 110, 20L * 120);
         getServer().getScheduler().runTaskTimer(this, this::saveConfig, 20L * 60 * 5, 20L * 60 * 5);
         getLogger().info("CsdprbsMc Essentials iniciado! Loja carregada com " + SHOP_PRODUCTS.size() + " itens.");
     }
@@ -1237,6 +1248,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     public void menuDrag(InventoryDragEvent event) {
         String title = event.getView().getTitle();
         if (plain(title).equals("PAINEL ADMIN") || plain(title).equals("BANIR JOGADOR") || plain(title).equals("ADMIN EVENTOS") || plain(title).equals("CONFIRMAR RESET")
+                || plain(title).equals("JOGADORES BANIDOS") || plain(title).equals("GERENCIAR INVENTÁRIOS")
+                || plain(title).equals("AÇÕES DE INVENTÁRIO") || plain(title).equals("OTIMIZADOR DO SERVIDOR")
                 || title.equals(MENU) || title.equals(TAG_ADMIN_MENU) || title.equals(TAG_EDIT_MENU) || title.equals(TRADE_TARGET_MENU) || title.equals(TRADE_REQUEST_MENU) || title.equals(BANK_MENU) || title.equals(PROFILE_MENU) || title.equals(RANKINGS_MENU) || title.equals(PAY_TARGET_MENU) || title.equals(PAY_AMOUNT_MENU) || title.equals(AUCTION_ITEM_MENU) || title.equals(AUCTION_PRICE_MENU) || title.equals(TRADE_MENU) || title.equals(AUCTION_MENU) || title.equals(SHOP_SEARCH_MENU) || title.equals(SHOP) || title.equals(CLANS) || title.equals(CLAN_INVITE_MENU) || title.equals(CLAN_BROWSER_MENU) || title.equals(CLAN_REQUESTS_MENU) || title.equals(CLAN_INVITES_MENU) || title.equals(CLAN_MANAGE_MENU) || title.equals(CLAN_MEMBER_ACTION_MENU) || title.equals(CLAN_DISSOLVE_MENU) || title.equals(CLAN_INFO_MENU) || title.equals(BOUNTY_MENU) || title.equals(BOUNTY_TARGET_MENU) || title.equals(BOUNTY_AMOUNT_MENU) || title.equals(CONTRACT_MENU) || title.equals(TREASURE_MENU) || title.equals(SELL_SELECT) || title.equals(SELL_CONFIRM) || title.equals(SELL_QUANTITY) || title.equals(CLAN_COLORS) || title.equals(MISSIONS)
                 || title.equals(TPA_MENU) || title.equals(TPA_REQUEST_MENU)
                 || title.equals(HOME_MENU) || title.equals(HOME_ACTION_MENU)
@@ -3119,6 +3132,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(16, button(Material.BARRIER, "§cRESETAR DADOS"));
         inv.setItem(20, button(Material.NAME_TAG, "§eCONFIGURAR TAGS"));
         inv.setItem(22, button(Material.GOLD_INGOT, "§6ZERAR KILLS / DINHEIRO"));
+        inv.setItem(24, button(Material.BARRIER, "§cDESBANIR JOGADORES"));
+        inv.setItem(25, button(Material.CHEST, "§eGERENCIAR INVENTÁRIOS"));
+        inv.setItem(26, button(Material.REDSTONE, "§aOTIMIZADOR / TPS"));
         p.openInventory(inv);
     }
 
@@ -3128,7 +3144,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String title = plain(event.getView().getTitle());
         if (title.equals("PAINEL ADMIN") || title.equals("ZERAR DADOS DE JOGADOR")
                 || title.equals("ZERAR KILLS / DINHEIRO") || title.equals("BANIR JOGADOR")
-                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS")) {
+                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS")
+                || title.equals("JOGADORES BANIDOS") || title.equals("GERENCIAR INVENTÁRIOS")
+                || title.equals("AÇÕES DE INVENTÁRIO") || title.equals("OTIMIZADOR DO SERVIDOR")) {
             if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) {
                 event.setCancelled(true);
                 p.closeInventory();
@@ -3144,6 +3162,60 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (event.getSlot() == 16) openAdminResetConfirm(p);
             if (event.getSlot() == 20) openTagAdminTargetMenu(p);
             if (event.getSlot() == 22) openAdminStatTargetMenu(p);
+            if (event.getSlot() == 24) openAdminUnbanMenu(p, 0);
+            if (event.getSlot() == 25) openAdminInventoryTargetMenu(p);
+            if (event.getSlot() == 26) openAdminOptimizerMenu(p);
+        } else if (title.equals("OTIMIZADOR DO SERVIDOR")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 22) { p.closeInventory(); return; }
+            if (event.getSlot() == 11) {
+                double[] tps = Bukkit.getServer().getTPS();
+                int loadedChunks = 0;
+                for (World world : Bukkit.getWorlds()) loadedChunks += world.getLoadedChunks().length;
+                msg(p, "§aTPS (1m/5m/15m): §f" + String.format(Locale.US, "%.2f / %.2f / %.2f", tps[0], tps[1], tps[2]));
+                msg(p, "§aChunks carregados: §f" + loadedChunks + " §7| Clear Lag: §f120s em lotes");
+            } else if (event.getSlot() == 15) {
+                msg(p, clearLagRunning ? "§eUma limpeza já está em andamento." : "§aNenhuma limpeza está em andamento.");
+            }
+        } else if (title.equals("GERENCIAR INVENTÁRIOS")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 49) { p.closeInventory(); return; }
+            UUID targetId = adminInventoryTargetSlots.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (target == null || target.equals(p)) { msg(p, "Jogador indisponível."); openAdminInventoryTargetMenu(p); return; }
+            adminInventoryTargets.put(p.getUniqueId(), targetId);
+            openAdminInventoryActionMenu(p, target);
+        } else if (title.equals("AÇÕES DE INVENTÁRIO")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 22) { openAdminInventoryTargetMenu(p); return; }
+            UUID targetId = adminInventoryTargets.get(p.getUniqueId());
+            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (target == null) { msg(p, "Jogador não está mais online."); openAdminInventoryTargetMenu(p); return; }
+            if (event.getSlot() == 11) {
+                target.getInventory().clear();
+                target.getInventory().setArmorContents(new ItemStack[4]);
+                target.getInventory().setItemInOffHand(null);
+                giveCompass(target);
+                if (target.isOp() || target.hasPermission("csdprbsmc.admin")) giveAdminCompass(target);
+                target.updateInventory();
+                msg(p, "Inventário, armadura e mão secundária de " + target.getName() + " foram limpos.");
+                msg(target, "§cSeu inventário foi limpo pela administração.");
+            } else if (event.getSlot() == 15) {
+                target.getEnderChest().clear();
+                msg(p, "Ender Chest de " + target.getName() + " foi limpo.");
+                msg(target, "§cSeu Ender Chest foi limpo pela administração.");
+            } else return;
+            p.closeInventory();
+        } else if (title.equals("JOGADORES BANIDOS")) {
+            event.setCancelled(true);
+            if (event.getSlot() == 49) { p.closeInventory(); return; }
+            if (event.getSlot() == 48) { openAdminUnbanMenu(p, Math.max(0, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) - 1)); return; }
+            if (event.getSlot() == 50) { openAdminUnbanMenu(p, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) + 1); return; }
+            String bannedName = adminUnbanTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            if (bannedName == null) return;
+            Bukkit.getBanList(BanList.Type.NAME).pardon(bannedName);
+            msg(p, "§a" + bannedName + " foi desbanido.");
+            openAdminUnbanMenu(p, adminUnbanPages.getOrDefault(p.getUniqueId(), 0));
         } else if (title.equals("ZERAR DADOS DE JOGADOR")) {
             event.setCancelled(true);
             if (event.getSlot() == 49) { p.closeInventory(); return; }
@@ -3243,6 +3315,66 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         p.openInventory(inv);
     }
 
+    private void openAdminUnbanMenu(Player p, int requestedPage) {
+        List<org.bukkit.BanEntry> entries = new ArrayList<>(Bukkit.getBanList(BanList.Type.NAME).getBanEntries());
+        entries.sort(Comparator.comparing(org.bukkit.BanEntry::getTarget, String.CASE_INSENSITIVE_ORDER));
+        int maxPage = Math.max(0, (entries.size() - 1) / 45);
+        int page = Math.max(0, Math.min(requestedPage, maxPage));
+        Inventory inv = Bukkit.createInventory(null, 54, "JOGADORES BANIDOS");
+        Map<Integer, String> targets = new HashMap<>();
+        int start = page * 45;
+        for (int i = start; i < Math.min(entries.size(), start + 45); i++) {
+            org.bukkit.BanEntry entry = entries.get(i);
+            int slot = i - start;
+            String target = entry.getTarget();
+            ItemStack head = button(Material.PLAYER_HEAD, "§c" + target);
+            ItemMeta meta = head.getItemMeta();
+            meta.setLore(List.of("§7Motivo: §f" + (entry.getReason() == null ? "Não informado" : entry.getReason()),
+                    "§eClique para desbanir"));
+            head.setItemMeta(meta);
+            inv.setItem(slot, head);
+            targets.put(slot, target);
+        }
+        adminUnbanTargets.put(p.getUniqueId(), targets);
+        adminUnbanPages.put(p.getUniqueId(), page);
+        inv.setItem(48, button(Material.ARROW, "§ePágina anterior"));
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
+        inv.setItem(50, button(Material.ARROW, "§ePróxima página"));
+        p.openInventory(inv);
+    }
+
+    private void openAdminInventoryTargetMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, "GERENCIAR INVENTÁRIOS");
+        List<Player> targets = Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p))
+                .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
+        Map<Integer, UUID> slots = new HashMap<>();
+        for (int i = 0; i < Math.min(45, targets.size()); i++) {
+            Player target = targets.get(i);
+            inv.setItem(i, playerHead(target, "§e" + target.getName()));
+            slots.put(i, target.getUniqueId());
+        }
+        adminInventoryTargetSlots.put(p.getUniqueId(), slots);
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+    private void openAdminInventoryActionMenu(Player p, Player target) {
+        Inventory inv = Bukkit.createInventory(null, 27, "AÇÕES DE INVENTÁRIO");
+        inv.setItem(4, playerHead(target, "§e" + target.getName()));
+        inv.setItem(11, button(Material.CHEST, "§cLIMPAR INVENTÁRIO COMPLETO"));
+        inv.setItem(15, button(Material.ENDER_CHEST, "§5LIMPAR ENDER CHEST"));
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+    private void openAdminOptimizerMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, "OTIMIZADOR DO SERVIDOR");
+        inv.setItem(11, button(Material.COMPARATOR, "§aVER TPS E CHUNKS"));
+        inv.setItem(15, button(Material.CLOCK, "§eSTATUS DO CLEAR LAG"));
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
     private void openAdminBanMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, "BANIR JOGADOR");
         int slot = 0;
@@ -3270,48 +3402,81 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void startClearLagCountdown() {
+        if (clearLagRunning) return;
         for (int step = 0; step < 10; step++) {
             final int number = 10 - step;
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 String color = number >= 6 ? "§e" : number >= 4 ? "§6" : "§c";
                 Bukkit.broadcastMessage(color + "§l● " + number);
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    if (number == 1) {
-                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.15f);
-                    } else {
-                        float pitch = Math.min(2.0f, 0.75f + (10 - number) * 0.12f);
-                        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, pitch);
-                    }
+                    if (number == 1) player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.15f);
+                    else player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f,
+                            Math.min(2.0f, 0.75f + (10 - number) * 0.12f));
                 }
             }, step * 20L);
         }
-        Bukkit.getScheduler().runTaskLater(this, this::runClearLag, 200L);
+        Bukkit.getScheduler().runTaskLater(this, this::beginClearLag, 200L);
     }
 
-    private void runClearLag() {
-        int itemsRemoved = 0;
-        int entitiesRemoved = 0;
-        for (World world : Bukkit.getWorlds()) {
-            for (org.bukkit.entity.Entity entity : new ArrayList<>(world.getEntities())) {
-                if (entity instanceof org.bukkit.entity.Item dropped) {
-                    itemsRemoved += dropped.getItemStack().getAmount();
-                    dropped.remove();
-                    continue;
-                }
-                // NPCs nomeados, armor stands/hologramas, villagers e entidades marcadas nunca são removidos.
-                if (entity instanceof Player || entity instanceof org.bukkit.entity.ArmorStand
-                        || entity instanceof org.bukkit.entity.Villager
-                        || entity.getCustomName() != null
-                        || (npcTypeKey != null && entity.getPersistentDataContainer().has(npcTypeKey, PersistentDataType.STRING))) {
-                    continue;
-                }
-                if (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient) {
-                    entity.remove();
-                    entitiesRemoved++;
-                }
+    private void beginClearLag() {
+        if (clearLagRunning) return;
+        clearLagRunning = true;
+        clearLagItemsRemoved = 0;
+        clearLagEntitiesRemoved = 0;
+        clearLagChunks.clear();
+        clearLagEntities.clear();
+        for (World world : Bukkit.getWorlds()) Collections.addAll(clearLagChunks, world.getLoadedChunks());
+        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
+        clearLagTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, this::processClearLagBatch, 1L, 1L);
+    }
+
+    private void processClearLagBatch() {
+        if (!clearLagRunning) return;
+        int processed = 0;
+        while (processed < 40) {
+            if (clearLagEntities.isEmpty()) {
+                org.bukkit.Chunk chunk = clearLagChunks.poll();
+                if (chunk == null) { finishClearLag(); return; }
+                if (!chunk.isLoaded()) continue;
+                Collections.addAll(clearLagEntities, chunk.getEntities());
+                if (clearLagEntities.isEmpty()) continue;
+            }
+            org.bukkit.entity.Entity entity = clearLagEntities.poll();
+            if (entity == null || !entity.isValid() || entity.isDead()) continue;
+            processed++;
+            if (entity instanceof org.bukkit.entity.Item dropped) {
+                if (isProtectedClearLagEntity(entity)) continue;
+                clearLagItemsRemoved += dropped.getItemStack().getAmount();
+                dropped.remove();
+                continue;
+            }
+            if (isProtectedClearLagEntity(entity)) continue;
+            if (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient) {
+                entity.remove();
+                clearLagEntitiesRemoved++;
             }
         }
-        Bukkit.broadcastMessage("§6§l[CLEAR LAG] §e" + itemsRemoved + " itens removidos §7e §c" + entitiesRemoved + " entidades removidas.");
+        if (clearLagEntities.isEmpty() && clearLagChunks.isEmpty()) finishClearLag();
+    }
+
+    private boolean isProtectedClearLagEntity(org.bukkit.entity.Entity entity) {
+        if (entity instanceof Player || entity instanceof org.bukkit.entity.Villager
+                || entity instanceof org.bukkit.entity.ArmorStand || entity instanceof org.bukkit.entity.Tameable
+                || entity instanceof org.bukkit.entity.Ageable || entity instanceof org.bukkit.entity.WaterMob
+                || entity instanceof org.bukkit.entity.Display || entity instanceof org.bukkit.entity.Hanging) return true;
+        if (entity.getCustomName() != null || !entity.getScoreboardTags().isEmpty()) return true;
+        return !entity.getPersistentDataContainer().getKeys().isEmpty();
+    }
+
+    private void finishClearLag() {
+        if (!clearLagRunning) return;
+        clearLagRunning = false;
+        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
+        clearLagTaskId = -1;
+        clearLagChunks.clear();
+        clearLagEntities.clear();
+        Bukkit.broadcastMessage("§6§l[CLEAR LAG] §e" + clearLagItemsRemoved + " itens removidos §7e §c"
+                + clearLagEntitiesRemoved + " entidades removidas.");
     }
 
     private void spawnTreasure() {
