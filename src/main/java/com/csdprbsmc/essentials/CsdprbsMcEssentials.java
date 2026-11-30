@@ -117,12 +117,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, Map<Integer, UUID>> adminInventoryTargetSlots = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, String>> adminUnbanTargets = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> adminUnbanPages = new ConcurrentHashMap<>();
-    private final Queue<org.bukkit.Chunk> clearLagChunks = new ArrayDeque<>();
+    // ClearLag orientado a eventos: nunca varre todos os chunks do servidor.
     private final Queue<org.bukkit.entity.Entity> clearLagEntities = new ArrayDeque<>();
     private boolean clearLagRunning = false;
     private int clearLagItemsRemoved = 0;
     private int clearLagEntitiesRemoved = 0;
     private int clearLagTaskId = -1;
+    private static final int CLEARLAG_MAX_TRACKED = 5000;
+    private static final int CLEARLAG_BATCH_SIZE = 20;
+    private static final int CLEARLAG_MAX_INSPECTED_PER_RUN = 40;
     private final Map<UUID, UUID> adminStatTargets = new ConcurrentHashMap<>();
     private static final String AUCTION_ITEM_MENU = "§e§lESCOLHA O ITEM";
     private static final String AUCTION_PRICE_MENU = "§e§lDEFINIR PREÇO";
@@ -337,7 +340,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     public void onDisable() {
         if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
         clearLagRunning = false;
-        clearLagChunks.clear();
         clearLagEntities.clear();
         saveConfig();
     }
@@ -3431,49 +3433,60 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Bukkit.getScheduler().runTaskLater(this, this::beginClearLag, 200L);
     }
 
+    // Registra apenas entidades que surgem enquanto o plugin está ativo.
+    // Não consulta chunks, não carrega mundos e não percorre entidades já carregadas.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onClearLagEntitySpawn(org.bukkit.event.entity.EntitySpawnEvent event) {
+        trackClearLagEntity(event.getEntity());
+    }
+
+    private void trackClearLagEntity(org.bukkit.entity.Entity entity) {
+        if (entity == null || !entity.isValid() || entity.isDead()) return;
+        boolean candidate = entity instanceof org.bukkit.entity.Item
+                || entity instanceof org.bukkit.entity.Monster
+                || entity instanceof org.bukkit.entity.Ambient;
+        if (!candidate || clearLagEntities.size() >= CLEARLAG_MAX_TRACKED) return;
+        if (isProtectedClearLagEntity(entity)) return;
+        if (entity instanceof org.bukkit.entity.Item item && isProtectedItemStack(item.getItemStack())) return;
+        clearLagEntities.add(entity);
+    }
+
     private void beginClearLag() {
         if (clearLagRunning) return;
         clearLagRunning = true;
         clearLagItemsRemoved = 0;
         clearLagEntitiesRemoved = 0;
-        clearLagChunks.clear();
-        clearLagEntities.clear();
-        for (World world : Bukkit.getWorlds()) Collections.addAll(clearLagChunks, world.getLoadedChunks());
         if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
-        clearLagTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, this::processClearLagBatch, 1L, 1L);
+        // Executa uma pequena leva a cada 5 ticks, em vez de varrer chunks a cada tick.
+        clearLagTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(
+                this, this::processClearLagBatch, 5L, 5L);
+        if (clearLagEntities.isEmpty()) finishClearLag();
     }
 
     private void processClearLagBatch() {
         if (!clearLagRunning) return;
-        double currentTps = Bukkit.getServer().getTPS()[0];
-        int maxEntitiesPerTick = currentTps < 17.0 ? 15 : currentTps < 19.0 ? 30 : 50;
-        int processed = 0;
-        int chunksVisited = 0;
-        while (processed < maxEntitiesPerTick && chunksVisited < 1) {
-            if (clearLagEntities.isEmpty()) {
-                org.bukkit.Chunk chunk = clearLagChunks.poll();
-                if (chunk == null) { finishClearLag(); return; }
-                chunksVisited++;
-                if (!chunk.isLoaded()) continue;
-                Collections.addAll(clearLagEntities, chunk.getEntities());
-                if (clearLagEntities.isEmpty()) continue;
-            }
+        int inspected = 0;
+        int removed = 0;
+        while (inspected < CLEARLAG_MAX_INSPECTED_PER_RUN
+                && removed < CLEARLAG_BATCH_SIZE && !clearLagEntities.isEmpty()) {
             org.bukkit.entity.Entity entity = clearLagEntities.poll();
+            inspected++;
             if (entity == null || !entity.isValid() || entity.isDead()) continue;
-            processed++;
             if (entity instanceof org.bukkit.entity.Item dropped) {
                 if (isProtectedClearLagEntity(entity) || isProtectedItemStack(dropped.getItemStack())) continue;
                 clearLagItemsRemoved += dropped.getItemStack().getAmount();
                 dropped.remove();
+                removed++;
                 continue;
             }
-            if (isProtectedClearLagEntity(entity)) continue;
-            if (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient) {
+            if (!isProtectedClearLagEntity(entity)
+                    && (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient)) {
                 entity.remove();
                 clearLagEntitiesRemoved++;
+                removed++;
             }
         }
-        if (clearLagEntities.isEmpty() && clearLagChunks.isEmpty()) finishClearLag();
+        if (clearLagEntities.isEmpty()) finishClearLag();
     }
 
     private boolean isProtectedItemStack(ItemStack stack) {
@@ -3497,7 +3510,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         clearLagRunning = false;
         if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
         clearLagTaskId = -1;
-        clearLagChunks.clear();
         clearLagEntities.clear();
         Bukkit.broadcastMessage("§6§l[CLEAR LAG] §e" + clearLagItemsRemoved + " itens removidos §7e §c"
                 + clearLagEntitiesRemoved + " entidades removidas.");
