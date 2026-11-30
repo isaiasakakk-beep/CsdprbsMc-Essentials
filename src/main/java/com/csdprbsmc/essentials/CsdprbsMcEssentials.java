@@ -335,6 +335,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @Override
     public void onDisable() {
+        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
+        clearLagRunning = false;
+        clearLagChunks.clear();
+        clearLagEntities.clear();
         saveConfig();
     }
 
@@ -3277,6 +3281,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 saveConfig();
                 Bukkit.broadcastMessage("§eO evento " + active + " foi encerrado pela administração.");
                 p.closeInventory();
+            } else if (event.getSlot() == 17) {
+                if (!getConfig().getBoolean("admin-event.active", false)) {
+                    msg(p, "§cNão há evento ativo para anunciar.");
+                } else {
+                    String active = getConfig().getString("admin-event.name", "evento");
+                    Bukkit.broadcastMessage("§6§l[EVENTO] §eO evento " + active + " está acontecendo! Fique atento às instruções da administração.");
+                }
+                p.closeInventory();
             }
         }
     }
@@ -3390,6 +3402,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Inventory inv = Bukkit.createInventory(null, 27, "ADMIN EVENTOS");
         inv.setItem(11, button(Material.TNT, "§c§lINICIAR RAID"));
         inv.setItem(15, button(Material.BARRIER, "§e§lENCERRAR EVENTO"));
+        inv.setItem(17, button(Material.PAPER, "§b§lANUNCIAR EVENTO ATIVO"));
         inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
         p.openInventory(inv);
     }
@@ -3432,11 +3445,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void processClearLagBatch() {
         if (!clearLagRunning) return;
+        double currentTps = Bukkit.getServer().getTPS()[0];
+        int maxEntitiesPerTick = currentTps < 17.0 ? 15 : currentTps < 19.0 ? 30 : 50;
         int processed = 0;
-        while (processed < 40) {
+        int chunksVisited = 0;
+        while (processed < maxEntitiesPerTick && chunksVisited < 1) {
             if (clearLagEntities.isEmpty()) {
                 org.bukkit.Chunk chunk = clearLagChunks.poll();
                 if (chunk == null) { finishClearLag(); return; }
+                chunksVisited++;
                 if (!chunk.isLoaded()) continue;
                 Collections.addAll(clearLagEntities, chunk.getEntities());
                 if (clearLagEntities.isEmpty()) continue;
