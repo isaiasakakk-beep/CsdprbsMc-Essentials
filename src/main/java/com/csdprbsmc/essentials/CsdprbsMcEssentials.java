@@ -117,15 +117,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, Map<Integer, UUID>> adminInventoryTargetSlots = new ConcurrentHashMap<>();
     private final Map<UUID, Map<Integer, String>> adminUnbanTargets = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> adminUnbanPages = new ConcurrentHashMap<>();
-    // ClearLag orientado a eventos: nunca varre todos os chunks do servidor.
-    private final Queue<org.bukkit.entity.Entity> clearLagEntities = new ArrayDeque<>();
-    private boolean clearLagRunning = false;
-    private int clearLagItemsRemoved = 0;
-    private int clearLagEntitiesRemoved = 0;
-    private int clearLagTaskId = -1;
-    private static final int CLEARLAG_MAX_TRACKED = 5000;
-    private static final int CLEARLAG_BATCH_SIZE = 20;
-    private static final int CLEARLAG_MAX_INSPECTED_PER_RUN = 40;
     private final Map<UUID, UUID> adminStatTargets = new ConcurrentHashMap<>();
     private static final String AUCTION_ITEM_MENU = "§e§lESCOLHA O ITEM";
     private static final String AUCTION_PRICE_MENU = "§e§lDEFINIR PREÇO";
@@ -329,18 +320,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
         getServer().getScheduler().runTaskTimer(this, this::updateCombatTimers, 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, this::refreshNpcHolograms, 20L * 30, 20L * 30);
-        getServer().getScheduler().runTaskTimer(this, this::refreshAllNameplates, 20L * 5, 20L * 5);
-        // Contagem começa aos 110s; a limpeza inicia aos 120s e repete a cada 120s.
-        getServer().getScheduler().runTaskTimer(this, this::startClearLagCountdown, 20L * 110, 20L * 120);
         getServer().getScheduler().runTaskTimer(this, this::saveConfig, 20L * 60 * 5, 20L * 60 * 5);
         getLogger().info("CsdprbsMc Essentials iniciado! Loja carregada com " + SHOP_PRODUCTS.size() + " itens.");
     }
 
     @Override
     public void onDisable() {
-        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
-        clearLagRunning = false;
-        clearLagEntities.clear();
         saveConfig();
     }
 
@@ -3179,9 +3164,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 int loadedChunks = 0;
                 for (World world : Bukkit.getWorlds()) loadedChunks += world.getLoadedChunks().length;
                 msg(p, "§aTPS (1m/5m/15m): §f" + String.format(Locale.US, "%.2f / %.2f / %.2f", tps[0], tps[1], tps[2]));
-                msg(p, "§aChunks carregados: §f" + loadedChunks + " §7| Clear Lag: §f120s em lotes");
+                msg(p, "§aChunks carregados: §f" + loadedChunks);
             } else if (event.getSlot() == 15) {
-                msg(p, clearLagRunning ? "§eUma limpeza já está em andamento." : "§aNenhuma limpeza está em andamento.");
+                msg(p, "§aNenhuma limpeza automática de entidades está ativa.");
             }
         } else if (title.equals("GERENCIAR INVENTÁRIOS")) {
             event.setCancelled(true);
@@ -3384,7 +3369,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openAdminOptimizerMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, "OTIMIZADOR DO SERVIDOR");
         inv.setItem(11, button(Material.COMPARATOR, "§aVER TPS E CHUNKS"));
-        inv.setItem(15, button(Material.CLOCK, "§eSTATUS DO CLEAR LAG"));
+        inv.setItem(15, button(Material.FEATHER, "§aOTIMIZAÇÃO DE DESEMPENHO"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
         p.openInventory(inv);
     }
@@ -3414,105 +3399,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(13, button(activeTreasure == null ? Material.BARRIER : Material.CHEST, activeTreasure == null ? "§cNenhum tesouro ativo" : "§a§lTESOURO ESCONDIDO ATIVO"));
         inv.setItem(15, button(Material.PAPER, "§e§lATUALIZAR"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
-    }
-
-    private void startClearLagCountdown() {
-        if (clearLagRunning) return;
-        for (int step = 0; step < 10; step++) {
-            final int number = 10 - step;
-            Bukkit.getScheduler().runTaskLater(this, () -> {
-                String color = number >= 6 ? "§e" : number >= 4 ? "§6" : "§c";
-                Bukkit.broadcastMessage(color + "§l● " + number);
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    if (number == 1) player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.15f);
-                    else player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f,
-                            Math.min(2.0f, 0.75f + (10 - number) * 0.12f));
-                }
-            }, step * 20L);
-        }
-        Bukkit.getScheduler().runTaskLater(this, this::beginClearLag, 200L);
-    }
-
-    // Registra apenas entidades que surgem enquanto o plugin está ativo.
-    // Não consulta chunks, não carrega mundos e não percorre entidades já carregadas.
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onClearLagEntitySpawn(org.bukkit.event.entity.EntitySpawnEvent event) {
-        trackClearLagEntity(event.getEntity());
-    }
-
-    private void trackClearLagEntity(org.bukkit.entity.Entity entity) {
-        if (entity == null || !entity.isValid() || entity.isDead()) return;
-        boolean candidate = entity instanceof org.bukkit.entity.Item
-                || entity instanceof org.bukkit.entity.Monster
-                || entity instanceof org.bukkit.entity.Ambient;
-        if (!candidate || clearLagEntities.size() >= CLEARLAG_MAX_TRACKED) return;
-        if (isProtectedClearLagEntity(entity)) return;
-        if (entity instanceof org.bukkit.entity.Item item && isProtectedItemStack(item.getItemStack())) return;
-        clearLagEntities.add(entity);
-    }
-
-    private void beginClearLag() {
-        if (clearLagRunning) return;
-        clearLagRunning = true;
-        clearLagItemsRemoved = 0;
-        clearLagEntitiesRemoved = 0;
-        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
-        // Executa uma pequena leva a cada 5 ticks, em vez de varrer chunks a cada tick.
-        clearLagTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(
-                this, this::processClearLagBatch, 5L, 5L);
-        if (clearLagEntities.isEmpty()) finishClearLag();
-    }
-
-    private void processClearLagBatch() {
-        if (!clearLagRunning) return;
-        int inspected = 0;
-        int removed = 0;
-        while (inspected < CLEARLAG_MAX_INSPECTED_PER_RUN
-                && removed < CLEARLAG_BATCH_SIZE && !clearLagEntities.isEmpty()) {
-            org.bukkit.entity.Entity entity = clearLagEntities.poll();
-            inspected++;
-            if (entity == null || !entity.isValid() || entity.isDead()) continue;
-            if (entity instanceof org.bukkit.entity.Item dropped) {
-                if (isProtectedClearLagEntity(entity) || isProtectedItemStack(dropped.getItemStack())) continue;
-                clearLagItemsRemoved += dropped.getItemStack().getAmount();
-                dropped.remove();
-                removed++;
-                continue;
-            }
-            if (!isProtectedClearLagEntity(entity)
-                    && (entity instanceof org.bukkit.entity.Monster || entity instanceof org.bukkit.entity.Ambient)) {
-                entity.remove();
-                clearLagEntitiesRemoved++;
-                removed++;
-            }
-        }
-        if (clearLagEntities.isEmpty()) finishClearLag();
-    }
-
-    private boolean isProtectedItemStack(ItemStack stack) {
-        if (stack == null || !stack.hasItemMeta()) return false;
-        ItemMeta meta = stack.getItemMeta();
-        return meta.hasDisplayName() || meta.hasLore() || meta.hasEnchants()
-                || !meta.getPersistentDataContainer().getKeys().isEmpty();
-    }
-
-    private boolean isProtectedClearLagEntity(org.bukkit.entity.Entity entity) {
-        if (entity instanceof Player || entity instanceof org.bukkit.entity.Villager
-                || entity instanceof org.bukkit.entity.ArmorStand || entity instanceof org.bukkit.entity.Tameable
-                || entity instanceof org.bukkit.entity.Ageable || entity instanceof org.bukkit.entity.WaterMob
-                || entity instanceof org.bukkit.entity.Display || entity instanceof org.bukkit.entity.Hanging) return true;
-        if (entity.getCustomName() != null || !entity.getScoreboardTags().isEmpty()) return true;
-        return !entity.getPersistentDataContainer().getKeys().isEmpty();
-    }
-
-    private void finishClearLag() {
-        if (!clearLagRunning) return;
-        clearLagRunning = false;
-        if (clearLagTaskId != -1) Bukkit.getScheduler().cancelTask(clearLagTaskId);
-        clearLagTaskId = -1;
-        clearLagEntities.clear();
-        Bukkit.broadcastMessage("§6§l[CLEAR LAG] §e" + clearLagItemsRemoved + " itens removidos §7e §c"
-                + clearLagEntitiesRemoved + " entidades removidas.");
     }
 
     private void spawnTreasure() {
