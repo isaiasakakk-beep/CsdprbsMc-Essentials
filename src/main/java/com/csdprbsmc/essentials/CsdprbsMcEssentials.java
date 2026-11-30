@@ -3357,7 +3357,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openAdminInventoryTargetMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, "GERENCIAR INVENTÁRIOS");
-        List<Player> targets = Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p))
+        List<? extends Player> targets = Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
         Map<Integer, UUID> slots = new HashMap<>();
         for (int i = 0; i < Math.min(45, targets.size()); i++) {
