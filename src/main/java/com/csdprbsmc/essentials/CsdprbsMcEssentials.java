@@ -793,14 +793,29 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return ranks;
     }
 
-    private String rankingTag(Player player, Map<String, Integer> moneyRanks, Map<String, Integer> killRanks) {
-        String playerId = id(player);
-        int money = moneyRanks.getOrDefault(playerId, -1);
-        int kills = killRanks.getOrDefault(playerId, -1);
-        StringBuilder tag = new StringBuilder();
-        if (money > 0 && money <= 10) tag.append(" §6§lTOP ").append(money).append(" $");
-        if (kills > 0 && kills <= 10) tag.append(" §c§lTOP ").append(kills).append(" ⚔");
-        return tag.toString();
+    private Map<String, Integer> buildPrestigeRanks() {
+        ConfigurationSection players = getConfig().getConfigurationSection("players");
+        if (players == null) return Map.of();
+        List<Map.Entry<String, Double>> sorted = new ArrayList<>();
+        for (String uuid : players.getKeys(false)) {
+            double score = (getConfig().getDouble("players." + uuid + ".money", 0.0)
+                    + getConfig().getDouble("players." + uuid + ".gems", 0.0)
+                    + getConfig().getDouble("players." + uuid + ".kills", 0.0)) / 3.0;
+            if (score > 0) sorted.add(Map.entry(uuid, score));
+        }
+        sorted.sort(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry::getKey));
+        Map<String, Integer> ranks = new HashMap<>();
+        for (int i = 0; i < Math.min(3, sorted.size()); i++) ranks.put(sorted.get(i).getKey(), i + 1);
+        return ranks;
+    }
+
+    private String prestigeText(int rank) {
+        return switch (rank) {
+            case 1 -> "§6§l1";
+            case 2 -> "§f§l2";
+            case 3 -> "§c§l3";
+            default -> "";
+        };
     }
 
     private final Map<UUID, Scoreboard> nameplateBoards = new ConcurrentHashMap<>();
@@ -826,6 +841,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         // prefixos/sufixos de outro jogador e sem recalcular rankings dentro dos loops.
         Map<String, Integer> moneyRanks = buildRanks("money");
         Map<String, Integer> killRanks = buildRanks("kills");
+        Map<String, Integer> prestigeRanks = buildPrestigeRanks();
         Map<UUID, String> prefixes = new HashMap<>();
         Map<UUID, String> suffixes = new HashMap<>();
         Set<String> activeTeams = new HashSet<>();
@@ -833,8 +849,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
             activeTeams.add(teamName);
             prefixes.put(target.getUniqueId(), safeTeamText(playerTag(target)));
-            suffixes.put(target.getUniqueId(), safeTeamText(clanTag(target)
-                    + rankingTag(target, moneyRanks, killRanks) + " §a" + compactMoney(money(target))));
+            int prestige = prestigeRanks.getOrDefault(id(target), -1);
+            String wealthOrPrestige = prestige > 0 ? prestigeText(prestige) : "§a" + compactMoney(money(target));
+            suffixes.put(target.getUniqueId(), safeTeamText(clanTag(target) + " §7| " + wealthOrPrestige));
         }
 
         for (Player viewer : online) {
@@ -882,6 +899,50 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void refreshPlayerTags() {
         refreshAllNameplates();
+    }
+
+    private void refreshSidebarAll() {
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        if (online.isEmpty()) return;
+        Map<String, Integer> moneyRanks = buildRanks("money");
+        Map<String, Integer> killRanks = buildRanks("kills");
+        Map<String, Integer> prestigeRanks = buildPrestigeRanks();
+        for (Player player : online) refreshSidebar(player, moneyRanks, killRanks, prestigeRanks);
+    }
+
+    private void refreshSidebar(Player player, Map<String, Integer> moneyRanks,
+                                Map<String, Integer> killRanks, Map<String, Integer> prestigeRanks) {
+        Scoreboard board = nameplateBoards.get(player.getUniqueId());
+        if (board == null) return;
+        org.bukkit.scoreboard.Objective objective = board.getObjective("csd_sidebar");
+        if (objective == null) objective = board.registerNewObjective("csd_sidebar",
+                org.bukkit.scoreboard.Criteria.DUMMY,
+                LegacyComponentSerializer.legacySection().deserialize("§e§lCSDPBRS MC"));
+        objective.displayName(LegacyComponentSerializer.legacySection().deserialize("§e§lCSDPBRS MC"));
+        objective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.SIDEBAR);
+        for (String old : sidebarEntries.getOrDefault(player.getUniqueId(), List.of())) board.resetScores(old);
+        List<String> lines = new ArrayList<>();
+        lines.add("§c§lSEMI-ANARQUIA");
+        lines.add("§7 ");
+        lines.add("§eAbates: §f" + getConfig().getInt("players." + id(player) + ".kills", 0));
+        long playedTicks = player.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE);
+        lines.add("§bHoras jogadas: §f" + String.format(Locale.US, "%.1f", playedTicks / 72000.0));
+        lines.add("§aDinheiro: §f" + compactMoney(money(player)));
+        int mr = moneyRanks.getOrDefault(id(player), -1);
+        int kr = killRanks.getOrDefault(id(player), -1);
+        lines.add("§dSeu ranking: §f$" + (mr > 0 ? mr : "-") + " §7/ §c⚔" + (kr > 0 ? kr : "-"));
+        lines.add("§cMortes: §f" + player.getStatistic(org.bukkit.Statistic.DEATHS));
+        lines.add("§6Seu clan: §f" + getConfig().getString("players." + id(player) + ".clan", "Nenhum"));
+        int prestige = prestigeRanks.getOrDefault(id(player), -1);
+        if (prestige > 0) lines.add("§eSeu prestígio: " + prestigeText(prestige));
+        List<String> rendered = new ArrayList<>();
+        int score = lines.size();
+        for (int i = 0; i < lines.size(); i++) {
+            String entry = lines.get(i) + "§" + "0123456789abcdef".charAt(i);
+            objective.getScore(entry).setScore(score--);
+            rendered.add(entry);
+        }
+        sidebarEntries.put(player.getUniqueId(), rendered);
     }
 
     @EventHandler
@@ -2966,13 +3027,49 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (timestamp == 0 || timestamp < System.currentTimeMillis() - 30L * 60 * 1000) {
             getConfig().set(path, null); saveConfig(); msg(p, "Seu BACK expirou ou não existe um local de morte salvo."); openMenu(p); return;
         }
+        if (Bukkit.getWorld(getConfig().getString(path + ".world", "")) == null) {
+            msg(p, "O mundo onde você morreu não está disponível."); return;
+        }
+        p.closeInventory();
+        if (backUsedOnce.contains(p.getUniqueId())) {
+            if (pendingBackTasks.containsKey(p.getUniqueId())) { msg(p, "§cVocê já está aguardando o BACK."); return; }
+            msg(p, "§eBACK será realizado em 5 segundos.");
+            final int[] remaining = {5};
+            org.bukkit.scheduler.BukkitTask task = Bukkit.getScheduler().runTaskTimer(this, () -> {
+                if (!p.isOnline() || inCombat(p)) {
+                    org.bukkit.scheduler.BukkitTask current = pendingBackTasks.remove(p.getUniqueId());
+                    if (current != null) current.cancel();
+                    if (p.isOnline()) msg(p, "§cBACK cancelado.");
+                    return;
+                }
+                if (remaining[0] == 0) {
+                    org.bukkit.scheduler.BukkitTask current = pendingBackTasks.remove(p.getUniqueId());
+                    if (current != null) current.cancel();
+                    performBackTeleport(p, path);
+                    return;
+                }
+                p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§eBACK em §f" + remaining[0] + "s"));
+                remaining[0]--;
+            }, 0L, 20L);
+            pendingBackTasks.put(p.getUniqueId(), task);
+        } else {
+            performBackTeleport(p, path);
+        }
+    }
+
+    private void performBackTeleport(Player p, String path) {
+        if (inCombat(p)) { msg(p, "§cVocê não pode usar BACK durante o combate!"); return; }
         World world = Bukkit.getWorld(getConfig().getString(path + ".world", ""));
         if (world == null) { msg(p, "O mundo onde você morreu não está disponível."); return; }
-        Location destination = new Location(world, getConfig().getDouble(path + ".x"), getConfig().getDouble(path + ".y"), getConfig().getDouble(path + ".z"), (float) getConfig().getDouble(path + ".yaw"), (float) getConfig().getDouble(path + ".pitch"));
-        p.closeInventory();
+        Location destination = new Location(world, getConfig().getDouble(path + ".x"), getConfig().getDouble(path + ".y"),
+                getConfig().getDouble(path + ".z"), (float) getConfig().getDouble(path + ".yaw"),
+                (float) getConfig().getDouble(path + ".pitch"));
         p.teleportAsync(destination).thenAccept(success -> Bukkit.getScheduler().runTask(this, () -> {
-            if (success) { getConfig().set(path, null); saveConfig(); msg(p, "§aVocê voltou ao local onde morreu!"); }
-            else msg(p, "§cNão foi possível voltar ao local da sua morte.");
+            if (success) {
+                backUsedOnce.add(p.getUniqueId());
+                getConfig().set(path, null); saveConfig();
+                msg(p, "§aVocê voltou ao local da sua morte!");
+            } else msg(p, "§cNão foi possível voltar ao local da sua morte.");
         }));
     }
 
