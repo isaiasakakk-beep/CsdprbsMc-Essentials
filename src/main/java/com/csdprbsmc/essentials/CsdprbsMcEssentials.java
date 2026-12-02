@@ -85,6 +85,101 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private record SpecialPurchase(String kind, String key, int price, String label) {}
     private record GemMission(int index, String id, String name, Material icon, String action, int target, int reward, String description) {}
 
+    private List<GemMission> gemMissionPool() {
+        String[] actions = {"stone", "diamonds", "debris", "obsidian", "wheat", "zombies", "skeletons", "creepers", "endermen", "playerkills"};
+        String[] names = {"Minerador incansável", "Caçador de diamantes", "Relíquia do Nether", "Mestre da obsidiana",
+                "Agricultor lendário", "Exterminador de zumbis", "Quebra-ossos", "Caçador de creepers", "Olhos do End", "Dominador do PvP"};
+        String[] desc = {"minere blocos de pedra", "minere minérios de diamante", "minere detritos ancestrais", "quebre obsidiana",
+                "colha trigo maduro", "derrote zumbis", "derrote esqueletos", "derrote creepers", "derrote endermen", "vença jogadores em combate"};
+        Material[] icons = {Material.STONE, Material.DIAMOND, Material.ANCIENT_DEBRIS, Material.OBSIDIAN, Material.WHEAT,
+                Material.IRON_SWORD, Material.BOW, Material.GUNPOWDER, Material.ENDER_PEARL, Material.DIAMOND_SWORD};
+        int[] bases = {800, 8, 1, 128, 256, 50, 50, 25, 25, 2};
+        List<GemMission> pool = new ArrayList<>();
+        for (int tier = 0; tier < 10; tier++) for (int a = 0; a < actions.length; a++) {
+            int index = tier * 10 + a;
+            int target = bases[a] * (tier + 1);
+            int reward = tier + 1;
+            pool.add(new GemMission(index, "gem_" + index, names[a] + " " + (tier + 1), icons[a],
+                    actions[a], target, reward, "Você precisa " + desc[a] + " " + target + " vezes."));
+        }
+        return pool;
+    }
+
+    private GemMission gemMission(int index) {
+        return gemMissionPool().get(Math.floorMod(index, 100));
+    }
+
+    private String gemMissionPath(Player p, boolean weekly, int slot) {
+        return "players." + id(p) + ".gemMissions." + (weekly ? "weekly" : "daily") + ".slots." + slot;
+    }
+
+    private void ensureGemMissions(Player p, boolean weekly) {
+        String base = "players." + id(p) + ".gemMissions." + (weekly ? "weekly" : "daily");
+        LocalDate date = LocalDate.now();
+        String period = weekly ? date.with(DayOfWeek.MONDAY).toString() : date.toString();
+        if (period.equals(getConfig().getString(base + ".period", ""))) return;
+        getConfig().set(base, null);
+        getConfig().set(base + ".period", period);
+        int count = weekly ? 3 : 5;
+        long seed = (weekly ? date.with(DayOfWeek.MONDAY) : date).toEpochDay();
+        int start = Math.floorMod((int) (seed + p.getUniqueId().hashCode()), 100);
+        for (int slot = 0; slot < count; slot++) {
+            String path = gemMissionPath(p, weekly, slot);
+            getConfig().set(path + ".id", Math.floorMod(start + slot * (weekly ? 13 : 7), 100));
+            getConfig().set(path + ".progress", 0);
+        }
+        saveConfig();
+    }
+
+    private void progressGemMissions(Player p, String action, int amount) {
+        progressGemMissionSet(p, false, action, amount);
+        progressGemMissionSet(p, true, action, amount);
+    }
+
+    private void progressGemMissionSet(Player p, boolean weekly, String action, int amount) {
+        ensureGemMissions(p, weekly);
+        int count = weekly ? 3 : 5;
+        for (int slot = 0; slot < count; slot++) {
+            String path = gemMissionPath(p, weekly, slot);
+            int index = getConfig().getInt(path + ".id", 0);
+            GemMission mission = gemMission(index);
+            if (!mission.action().equals(action)) continue;
+            int progress = Math.min(mission.target(), getConfig().getInt(path + ".progress", 0) + amount);
+            getConfig().set(path + ".progress", progress);
+            if (progress >= mission.target()) {
+                addGems(p, mission.reward());
+                msg(p, "§b§lMISSÃO CONCLUÍDA! §fVocê recebeu §b" + mission.reward() + " gemas§f. Uma nova missão apareceu!");
+                getConfig().set(path + ".id", Math.floorMod(index + (weekly ? 17 : 11), 100));
+                getConfig().set(path + ".progress", 0);
+            }
+        }
+        saveConfig();
+    }
+
+    private void openGemMissionMenu(Player p, boolean weekly) {
+        ensureGemMissions(p, weekly);
+        int count = weekly ? 3 : 5;
+        Inventory inv = Bukkit.createInventory(null, 36, weekly ? WEEKLY_MISSIONS : MISSIONS);
+        int[] slots = {10, 12, 14, 16, 22};
+        for (int slot = 0; slot < count; slot++) {
+            String path = gemMissionPath(p, weekly, slot);
+            GemMission mission = gemMission(getConfig().getInt(path + ".id", 0));
+            int progress = getConfig().getInt(path + ".progress", 0);
+            ItemStack icon = button(mission.icon(), "§b§l" + mission.name());
+            ItemMeta meta = icon.getItemMeta();
+            meta.setLore(List.of("§7" + mission.description(), "§7Progresso: §f" + progress + "/" + mission.target(),
+                    "§7Recompensa: §b" + mission.reward() + " gemas",
+                    "§8" + (weekly ? "Reinicia toda segunda-feira" : "Muda diariamente; ao concluir, outra missão surge")));
+            icon.setItemMeta(meta);
+            inv.setItem(slots[slot], icon);
+        }
+        if (!weekly) inv.setItem(30, button(Material.CLOCK, "§e§lMISSÕES SEMANAIS"));
+        inv.setItem(31, button(Material.DIAMOND, "§bSaldo: " + gems(p) + " gemas"));
+        inv.setItem(35, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+
     private static final String MENU = "§6§lCSDPRBSMC";
     private static final String SHOP = "§e§lLOJA";
     private static final String CLANS = "§e§lCLANS";
@@ -591,6 +686,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Player killer = victim.getKiller();
 
         if (killer != null && !killer.equals(victim)) {
+            progressGemMissions(killer, "playerkills", 1);
             String path = "players." + id(killer) + ".kills";
 
             getConfig().set(path, getConfig().getInt(path) + 1);
@@ -1153,9 +1249,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 saveConfig();
             }
         } else if (title.equals(plain(MISSIONS))) {
-            if (name.startsWith("MISSÃO: ")) claimMission(p, name.substring(8));
-            else if (name.equals("MISSÕES SEMANAIS")) openChallengeMenu(p, true);
-            else if (name.equals("MISSÕES ESPECÍFICAS")) openChallengeMenu(p, false);
+            if (name.equals("MISSÕES SEMANAIS")) openGemMissionMenu(p, true);
+        } else if (title.equals(plain(WEEKLY_MISSIONS))) {
         } else if (title.equals(plain(WEEKLY_MISSIONS))) {
             if (name.startsWith("DESAFIO: ") || name.startsWith("RESGATADA: ")) claimChallenge(p, name.substring(name.indexOf(": ") + 2), true);
         } else if (title.equals(plain(SPECIFIC_MISSIONS))) {
@@ -2906,12 +3001,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         Player p = event.getPlayer();
         Material type = event.getBlock().getType();
-        if (type == Material.STONE) { addMissionProgress(p, "stone", 1); addContractProgress(p, "stone", 1); addChallengeProgress(p, "stone", 1); }
-        if ((type == Material.DIAMOND_ORE || type == Material.DEEPSLATE_DIAMOND_ORE)) { addMissionProgress(p, "diamonds", 1); addChallengeProgress(p, "diamonds", 1); }
-        if (type == Material.ANCIENT_DEBRIS) { addMissionProgress(p, "debris", 1); addChallengeProgress(p, "debris", 1); }
-        if (type == Material.OBSIDIAN) addMissionProgress(p, "obsidian", 1);
+        if (type == Material.STONE) { addMissionProgress(p, "stone", 1); addContractProgress(p, "stone", 1); addChallengeProgress(p, "stone", 1); progressGemMissions(p, "stone", 1); }
+        if ((type == Material.DIAMOND_ORE || type == Material.DEEPSLATE_DIAMOND_ORE)) { addMissionProgress(p, "diamonds", 1); addChallengeProgress(p, "diamonds", 1); progressGemMissions(p, "diamonds", 1); }
+        if (type == Material.ANCIENT_DEBRIS) { addMissionProgress(p, "debris", 1); addChallengeProgress(p, "debris", 1); progressGemMissions(p, "debris", 1); }
+        if (type == Material.OBSIDIAN) { addMissionProgress(p, "obsidian", 1); progressGemMissions(p, "obsidian", 1); }
         if (type == Material.WHEAT && event.getBlock().getBlockData() instanceof org.bukkit.block.data.Ageable age
-                && age.getAge() >= age.getMaximumAge()) addMissionProgress(p, "wheat", 1);
+                && age.getAge() >= age.getMaximumAge()) { addMissionProgress(p, "wheat", 1); progressGemMissions(p, "wheat", 1); }
     }
 
     @EventHandler
@@ -2919,10 +3014,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Player killer = event.getEntity().getKiller();
         if (killer == null) return;
         switch (event.getEntityType()) {
-            case ZOMBIE -> { addMissionProgress(killer, "zombies", 1); addContractProgress(killer, "zombies", 1); addChallengeProgress(killer, "zombies", 1); }
-            case SKELETON -> addMissionProgress(killer, "skeletons", 1);
-            case CREEPER -> addMissionProgress(killer, "creepers", 1);
-            case ENDERMAN -> { addMissionProgress(killer, "endermen", 1); addChallengeProgress(killer, "endermen", 1); }
+            case ZOMBIE -> { addMissionProgress(killer, "zombies", 1); addContractProgress(killer, "zombies", 1); addChallengeProgress(killer, "zombies", 1); progressGemMissions(killer, "zombies", 1); }
+            case SKELETON -> { addMissionProgress(killer, "skeletons", 1); progressGemMissions(killer, "skeletons", 1); }
+            case CREEPER -> { addMissionProgress(killer, "creepers", 1); progressGemMissions(killer, "creepers", 1); }
+            case ENDERMAN -> { addMissionProgress(killer, "endermen", 1); addChallengeProgress(killer, "endermen", 1); progressGemMissions(killer, "endermen", 1); }
             case WITHER -> { addMissionProgress(killer, "wither", 1); addChallengeProgress(killer, "wither", 1); }
             case ENDER_DRAGON -> addMissionProgress(killer, "dragon", 1);
             default -> { }
@@ -2939,26 +3034,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openMissions(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, MISSIONS);
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23};
-        List<Mission> all = missions();
-        for (int i = 0; i < all.size(); i++) {
-            Mission m = all.get(i);
-            String path = missionPath(p, m.id());
-            int progress = getConfig().getInt(path + ".progress");
-            boolean claimed = getConfig().getBoolean(path + ".claimed");
-            ItemStack item = button(m.icon(), (claimed ? "§a§lCONCLUÍDA: " : "§e§lMISSÃO: ") + m.id());
-            ItemMeta meta = item.getItemMeta();
-            meta.setLore(List.of("§7" + m.description(), "§7Progresso: §f" + progress + "/" + m.target(),
-                    "§7Recompensa: §a$" + m.reward(), claimed ? "§aRecompensa recebida" :
-                    progress >= m.target() ? "§eClique para resgatar" : "§cContinue trabalhando"));
-            item.setItemMeta(meta);
-            inv.setItem(slots[i], item);
-        }
-        inv.setItem(37, button(Material.CLOCK, "§e§lMISSÕES SEMANAIS"));
-        inv.setItem(43, button(Material.NETHER_STAR, "§6§lMISSÕES ESPECÍFICAS"));
-        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openGemMissionMenu(p, false);
     }
 
     private record Challenge(String id, String name, Material icon, int target, double reward, String description) {}
