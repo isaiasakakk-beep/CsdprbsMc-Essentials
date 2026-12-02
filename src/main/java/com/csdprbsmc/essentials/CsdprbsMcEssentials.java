@@ -910,23 +910,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openInventoryMainMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 36, MENU);
 
-        inv.setItem(10, button(Material.ENDER_PEARL, "§f§6§lTPA§f"));
-        inv.setItem(11, button(Material.RED_BED, "§f§e§lHOME§f"));
-        inv.setItem(12, button(Material.ENDER_EYE, "§f§6§lWARPS§f"));
-        inv.setItem(13, button(Material.NAME_TAG, "§f§e§lCLANS§f"));
-        inv.setItem(14, button(Material.PLAYER_HEAD, "§f§6§lMEU PERFIL§f"));
-        inv.setItem(15, button(Material.EMERALD, "§f§e§lLOJA/ECONOMIA§f"));
-        inv.setItem(16, button(Material.WRITABLE_BOOK, "§f§6§lMISSÕES§f"));
-        inv.setItem(19, button(Material.IRON_SWORD, "§f§e§lPROCURADOS§f"));
-        inv.setItem(20, button(Material.PAPER, "§f§6§lCONTRATOS§f"));
-        inv.setItem(21, button(Material.CHEST, "§f§e§lTESOUROS§f"));
+        inv.setItem(10, button(Material.ENDER_PEARL, "§f§6§lTPA"));
+        inv.setItem(11, button(Material.RED_BED, "§f§e§lHOME"));
+        inv.setItem(12, button(Material.ENDER_EYE, "§f§6§lWARPS"));
         String backPath = "death-back." + id(p);
         boolean hasBack = getConfig().contains(backPath + ".world") && getConfig().getLong(backPath + ".time") > System.currentTimeMillis() - 30L * 60 * 1000;
-        inv.setItem(22, button(Material.RECOVERY_COMPASS, hasBack ? "§a§lBACK - VOLTAR AO LOCAL DA MORTE" : "§7§lBACK - SEM LOCAL DISPONÍVEL"));
-        inv.setItem(23, button(Material.GOLD_INGOT, "§f§6§lLEILÃO"));
-        inv.setItem(24, button(Material.EMERALD, "§f§e§lTROCAS"));
-        inv.setItem(25, button(Material.BARREL, "§f§6§lBANCO"));
-        if (p.hasPermission("csdprbsmc.admin")) inv.setItem(31, button(Material.NAME_TAG, "§6§lADMINISTRAR TAGS"));
+        inv.setItem(13, button(Material.RECOVERY_COMPASS, hasBack ? "§a§lBACK - VOLTAR" : "§7§lBACK - INDISPONÍVEL"));
+        inv.setItem(14, button(Material.GOLD_INGOT, "§f§6§lLEILÃO"));
+        inv.setItem(15, button(Material.EMERALD, "§f§e§lTROCAS"));
+        inv.setItem(16, button(Material.CHEST, "§f§6§lLOJA"));
 
         p.openInventory(inv);
     }
@@ -980,6 +972,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.equals(plain(CLAN_REQUESTS_MENU)) || title.equals(plain(CLAN_INVITES_MENU)) || title.equals(plain(CLAN_MANAGE_MENU))
                 || title.equals(plain(CLAN_MEMBER_ACTION_MENU)) || title.equals(plain(CLAN_DISSOLVE_MENU)) || title.equals(plain(CLAN_INFO_MENU))
                 || title.equals(plain(BOUNTY_MENU)) || title.equals(plain(BOUNTY_TARGET_MENU)) || title.equals(plain(BOUNTY_AMOUNT_MENU)) || title.equals(plain(CONTRACT_MENU)) || title.equals(plain(TREASURE_MENU)) || title.equals(plain(SHOP))
+                || title.equals(plain(SHOP_MAIN_MENU)) || title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))
                 || title.equals(plain(SHOP_CATEGORIES))
                 || title.startsWith(plain(SHOP_CATEGORY_PREFIX));
         if (!managed) return;
@@ -995,6 +988,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (title.equals(plain(TRADE_MENU))) { cancelTrade(p, "Troca cancelada."); return; }
             if (title.equals(plain(TRADE_REQUEST_MENU))) { openTradeTargetMenu(p); return; }
             if (title.equals(plain(BANK_MENU)) || title.equals(plain(AUCTION_MENU)) || title.equals(plain(PROFILE_MENU)) || title.equals(plain(RANKINGS_MENU))) { openMenu(p); return; }
+            if (title.equals(plain(SHOP_MAIN_MENU))) { openMenu(p); return; }
+            if (title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))) { openShop(p); return; }
             if (title.equals(plain(PAY_TARGET_MENU))) { openBankMenu(p); return; }
             if (title.equals(plain(PAY_AMOUNT_MENU))) { openPayTargetMenu(p); return; }
             if (title.equals(plain(AUCTION_ITEM_MENU))) { openAuction(p); return; }
@@ -1002,11 +997,12 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY))) { pendingSale.remove(p.getUniqueId()); pendingSaleSlot.remove(p.getUniqueId()); saleMenuSelections.remove(p.getUniqueId()); openShop(p); }
             else if (title.equals(plain(BOUNTY_TARGET_MENU))) openBountyMenu(p);
             else if (title.equals(plain(BOUNTY_AMOUNT_MENU))) openBountyTargetMenu(p);
-            else if (title.equals(plain(SHOP_SEARCH_MENU))) openShop(p);
+            else if (title.equals(plain(SHOP_SEARCH_MENU))) openNormalShop(p);
             else if (title.equals(plain(CLAN_INVITE_MENU)) || title.equals(plain(CLAN_BROWSER_MENU)) || title.equals(plain(CLAN_REQUESTS_MENU)) || title.equals(plain(CLAN_INVITES_MENU))) openClanMenu(p);
             else if (title.equals(plain(WEEKLY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))) openMissions(p);
             else if (title.equals(plain(CLAN_COLORS)) || title.equals(plain(MISSIONS)) || title.equals(plain(CONTRACT_MENU)) || title.equals(plain(TREASURE_MENU))) openMenu(p);
-            else if (title.startsWith(plain(SHOP_CATEGORY_PREFIX))) openShop(p);
+            else if (title.equals(plain(SHOP_CATEGORIES))) openShop(p);
+            else if (title.startsWith(plain(SHOP_CATEGORY_PREFIX))) openNormalShop(p);
             else if (title.equals(plain(HOME_ACTION_MENU))) openHomeMenu(p);
             else if (title.equals(plain(TPA_REQUEST_MENU))) openTpaMenu(p);
             else if (title.equals(plain(CLAN_MANAGE_MENU)) || title.equals(plain(CLAN_INFO_MENU))) openClanMenu(p);
@@ -1015,24 +1011,31 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             return;
         }
 
-        if (title.equals(plain(MENU))) {
+        if (title.equals(plain(SHOP_MAIN_MENU))) {
+            switch (name) {
+                case "LOJA NORMAL" -> openNormalShop(p);
+                case "ITENS ESPECIAIS (GEMAS)" -> openSpecialShop(p);
+                case "ITENS EXCLUSIVOS (GEMAS)" -> openExclusiveShop(p);
+                default -> { }
+            }
+        } else if (title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))) {
+            SpecialPurchase purchase = specialPurchaseSlots.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            if (purchase != null) buyGemPurchase(p, purchase);
+        } else if (title.equals(plain(SHOP_CATEGORIES))) {
+            if (name.equals("TODOS OS ITENS")) openAllShopProducts(p, 0);
+            else if (name.equals("VENDER ITEM DO INVENTÁRIO")) openSellSelection(p);
+            else if (name.equals("VENDER TUDO")) sellAll(p);
+            else openShopCategory(p, name);
+        } else if (title.equals(plain(MENU))) {
             switch (name) {
                 case "TPA" -> openTpaMenu(p);
                 case "HOME" -> openHomeMenu(p);
                 case "WARPS" -> openWarpMenu(p);
-                case "CLANS" -> openClanMenu(p);
-                case "MEU PERFIL" -> openProfileMenu(p);
-                case "LOJA/ECONOMIA" -> openShop(p);
-                case "MISSÕES" -> openMissions(p);
-                case "BACK - VOLTAR AO LOCAL DA MORTE" -> teleportBack(p);
-                case "BACK - SEM LOCAL DISPONÍVEL" -> msg(p, "Você não tem um local de morte disponível. O BACK expira em 30 minutos.");
-                case "PROCURADOS" -> openBountyMenu(p);
-                case "CONTRATOS" -> openContractMenu(p);
-                case "LOJA RÁPIDA" -> openShop(p);
+                case "BACK - VOLTAR" -> teleportBack(p);
+                case "BACK - INDISPONÍVEL" -> msg(p, "Você não tem um local de morte disponível.");
                 case "LEILÃO" -> openAuction(p);
                 case "TROCAS" -> openTradeTargetMenu(p);
-                case "BANCO" -> openBankMenu(p);
-                case "ADMINISTRAR TAGS" -> { if (p.hasPermission("csdprbsmc.admin")) openTagAdminTargetMenu(p); else msg(p, "Você não tem permissão."); }
+                case "LOJA" -> openShop(p);
                 default -> { }
             }
         } else if (title.equals(plain(SELL_SELECT))) {
@@ -1394,6 +1397,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openShop(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 36, SHOP_MAIN_MENU);
+        inv.setItem(11, button(Material.CHEST, "§e§lLOJA NORMAL"));
+        inv.setItem(13, button(Material.DIAMOND, "§b§lITENS ESPECIAIS (GEMAS)"));
+        inv.setItem(15, button(Material.NETHER_STAR, "§6§lITENS EXCLUSIVOS (GEMAS)"));
+        inv.setItem(31, button(Material.BARRIER, BACK_BUTTON));
+        p.openInventory(inv);
+    }
+
+    private void openNormalShop(Player p) {
         Inventory inv = Bukkit.createInventory(null, 36, SHOP_CATEGORIES);
         Material[] icons = {Material.DIAMOND, Material.BRICKS, Material.OAK_LOG, Material.WHEAT, Material.COOKED_BEEF, Material.REDSTONE,
                 Material.IRON_SWORD, Material.NETHERRACK, Material.PAINTING, Material.CHEST, Material.NETHER_STAR, Material.BARREL};
