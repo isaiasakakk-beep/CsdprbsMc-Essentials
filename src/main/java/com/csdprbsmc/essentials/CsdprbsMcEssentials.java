@@ -76,6 +76,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private NamespacedKey compassKey;
     private NamespacedKey adminCompassKey;
     private NamespacedKey npcTypeKey;
+    private NamespacedKey customToolKey;
+    private final Set<UUID> backUsedOnce = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, org.bukkit.scheduler.BukkitTask> pendingBackTasks = new ConcurrentHashMap<>();
+    private final Map<UUID, List<String>> sidebarEntries = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, SpecialPurchase>> specialPurchaseSlots = new ConcurrentHashMap<>();
+    private final Set<UUID> areaBreakGuard = ConcurrentHashMap.newKeySet();
+    private record SpecialPurchase(String kind, String key, int price, String label) {}
+    private record GemMission(int index, String id, String name, Material icon, String action, int target, int reward, String description) {}
 
     private static final String MENU = "§6§lCSDPRBSMC";
     private static final String SHOP = "§e§lLOJA";
@@ -88,6 +96,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final String SHOP_SELL_ALL = "§a§lVENDER ITENS DO INVENTÁRIO";
     private static final String WARP_MENU = "§6§lWARPS";
     private static final String SHOP_CATEGORIES = "§e§lLOJA - CATEGORIAS";
+    private static final String SHOP_MAIN_MENU = "§b§lLOJA CSDPRBS";
+    private static final String SHOP_SPECIAL_MENU = "§9§lITENS ESPECIAIS";
+    private static final String SHOP_EXCLUSIVE_MENU = "§6§lITENS EXCLUSIVOS";
     private static final String SHOP_CATEGORY_PREFIX = "§e§lLOJA: ";
     private final Map<UUID, Integer> shopPages = new HashMap<>();
     private final Map<UUID, Long> combatUntil = new ConcurrentHashMap<>();
@@ -295,6 +306,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         compassKey = new NamespacedKey(this, "main_compass");
         adminCompassKey = new NamespacedKey(this, "admin_compass");
         npcTypeKey = new NamespacedKey(this, "ess_npc_type");
+        customToolKey = new NamespacedKey(this, "exclusive_tool");
 
         Bukkit.getPluginManager().registerEvents(this, this);
         checkForWorldReset();
@@ -319,6 +331,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
 
         getServer().getScheduler().runTaskTimer(this, this::updateCombatTimers, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, this::refreshSidebarAll, 40L, 40L);
         getServer().getScheduler().runTaskTimer(this, this::refreshNpcHolograms, 20L * 30, 20L * 30);
         getServer().getScheduler().runTaskTimer(this, this::saveConfig, 20L * 60 * 5, 20L * 60 * 5);
         getLogger().info("CsdprbsMc Essentials iniciado! Loja carregada com " + SHOP_PRODUCTS.size() + " itens.");
@@ -385,6 +398,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 compassKey, PersistentDataType.BYTE, (byte) 1
         );
 
+        org.bukkit.enchantments.Enchantment glow = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+        if (glow != null) meta.addEnchant(glow, 1, true);
         compass.setItemMeta(meta);
         int slot = p.getInventory().firstEmpty();
         if (slot == -1) {
@@ -418,6 +433,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         tagCache.remove(leaving);
         Bukkit.getScheduler().runTask(this, this::refreshAllNameplates);
         cancelTrade(event.getPlayer(), "Um jogador saiu do servidor.");
+        org.bukkit.scheduler.BukkitTask backTask = pendingBackTasks.remove(leaving);
+        if (backTask != null) backTask.cancel();
         applyCombatLog(event.getPlayer());
         combatUntil.remove(leaving); combatOpponent.remove(leaving);
         selectedHomes.remove(leaving);
@@ -568,8 +585,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             killStreaks.put(victim.getUniqueId(), 0);
             getConfig().set("players." + id(victim) + ".killStreak", 0);
             saveConfig();
-            combatUntil.remove(victim.getUniqueId()); combatUntil.remove(killer.getUniqueId());
-            combatOpponent.remove(victim.getUniqueId()); combatOpponent.remove(killer.getUniqueId());
+            // A vítima morreu, mas o vencedor continua em combate até o cronômetro zerar.
+            combatUntil.remove(victim.getUniqueId());
+            combatOpponent.remove(victim.getUniqueId());
+            combatOpponent.remove(killer.getUniqueId());
         }
 
         if (killer == null || killer.equals(victim)) {
@@ -579,8 +598,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             getConfig().set("players." + id(victim) + ".killStreak", 0);
             saveConfig();
         }
-        combatUntil.remove(victim.getUniqueId()); combatOpponent.remove(victim.getUniqueId());
-        if (killer != null) { combatUntil.remove(killer.getUniqueId()); combatOpponent.remove(killer.getUniqueId()); }
+        combatUntil.remove(victim.getUniqueId());
+        combatOpponent.remove(victim.getUniqueId());
+        // Não remove o CombatLog do assassino: a contagem dele termina pelo timer.
 
         if (killer != null && !killer.equals(victim)) {
             String bountyPath = "bounties." + victim.getUniqueId();
