@@ -226,14 +226,23 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private static final List<ShopProduct> SHOP_PRODUCTS = buildShopProducts();
 
+    private static boolean isNetheriteGear(Material material) {
+        String n = material.name();
+        return n.startsWith("NETHERITE_") && (n.endsWith("_SWORD") || n.endsWith("_PICKAXE")
+                || n.endsWith("_AXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")
+                || n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS")
+                || n.endsWith("_BOOTS"));
+    }
+
     private static List<ShopProduct> buildShopProducts() {
         List<ShopProduct> products = new ArrayList<>(BASE_SHOP_PRODUCTS);
+        products.removeIf(product -> isNetheriteGear(product.material()));
         Set<Material> used = new HashSet<>();
         for (ShopProduct product : products) used.add(product.material());
         for (Material material : Material.values()) {
             if (products.size() >= 500) break;
             String key = material.name();
-            if (!material.isItem() || material.isAir() || key.endsWith("_SPAWN_EGG")
+            if (!material.isItem() || material.isAir() || isNetheriteGear(material) || key.endsWith("_SPAWN_EGG")
                     || Set.of("RECOVERY_COMPASS", "ENCHANTED_GOLDEN_APPLE", "BEDROCK", "BARRIER", "COMMAND_BLOCK", "CHAIN_COMMAND_BLOCK", "REPEATING_COMMAND_BLOCK", "STRUCTURE_BLOCK", "STRUCTURE_VOID", "JIGSAW", "SPAWNER", "END_PORTAL_FRAME", "DEBUG_STICK", "KNOWLEDGE_BOOK", "LIGHT", "REINFORCED_DEEPSLATE").contains(key)
                     || used.contains(material)) continue;
             String category = shopCategory(material);
@@ -365,6 +374,21 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private String id(Player p) {
         return p.getUniqueId().toString();
+    }
+
+    private double gems(Player p) {
+        return getConfig().getDouble("players." + id(p) + ".gems", 0.0);
+    }
+
+    private void setGems(Player p, double amount) {
+        getConfig().set("players." + id(p) + ".gems", Math.max(0.0, amount));
+        saveConfig();
+        refreshPlayerTags();
+        refreshSidebarAll();
+    }
+
+    private void addGems(Player p, double amount) {
+        if (amount > 0 && Double.isFinite(amount)) setGems(p, gems(p) + amount);
     }
 
     private double money(Player p) {
@@ -1495,6 +1519,152 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(50, button(Material.PAPER, "§fPágina " + (page + 1) + "/" + pages + " • " + products.size() + " itens"));
         shopPages.put(p.getUniqueId(), page);
         p.openInventory(inv);
+    }
+
+    private void openSpecialShop(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, SHOP_SPECIAL_MENU);
+        Map<Integer, SpecialPurchase> slots = new HashMap<>();
+        int slot = 10;
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Afiação IV", "enchant", "sharpness:4", 10);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Proteção III", "enchant", "protection:3", 10);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Eficiência IV", "enchant", "efficiency:4", 12);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Inquebrável III", "enchant", "unbreaking:3", 15);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Fortuna III", "enchant", "fortune:3", 18);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Poder V", "enchant", "power:5", 20);
+        addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§dLivro: Remendo", "enchant", "mending:1", 25);
+        slot = 19;
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_HELMET, "§bCapacete de Netherite", "gear", "NETHERITE_HELMET", 10);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_CHESTPLATE, "§bPeitoral de Netherite", "gear", "NETHERITE_CHESTPLATE", 15);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_LEGGINGS, "§bCalças de Netherite", "gear", "NETHERITE_LEGGINGS", 15);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_BOOTS, "§bBotas de Netherite", "gear", "NETHERITE_BOOTS", 10);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_SWORD, "§bEspada de Netherite", "gear", "NETHERITE_SWORD", 15);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_PICKAXE, "§bPicareta de Netherite", "gear", "NETHERITE_PICKAXE", 15);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_AXE, "§bMachado de Netherite", "gear", "NETHERITE_AXE", 15);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_SHOVEL, "§bPá de Netherite", "gear", "NETHERITE_SHOVEL", 10);
+        addGemShopItem(inv, slots, slot++, Material.NETHERITE_HOE, "§bEnxada de Netherite", "gear", "NETHERITE_HOE", 5);
+        slot = 37;
+        addGemShopItem(inv, slots, slot++, Material.POTION, "§dPoção: Força II", "potion", "strength", 15);
+        addGemShopItem(inv, slots, slot++, Material.POTION, "§dPoção: Regeneração II", "potion", "regeneration", 12);
+        addGemShopItem(inv, slots, slot++, Material.POTION, "§dPoção: Velocidade II", "potion", "speed", 10);
+        addGemShopItem(inv, slots, slot++, Material.POTION, "§dPoção: Resistência ao Fogo", "potion", "fire_resistance", 7);
+        addGemShopItem(inv, slots, slot++, Material.POTION, "§dPoção: Mestre Tartaruga", "potion", "turtle_master", 5);
+        inv.setItem(49, button(Material.DIAMOND, "§bSaldo: " + gems(p) + " gemas"));
+        inv.setItem(53, button(Material.BARRIER, BACK_BUTTON));
+        specialPurchaseSlots.put(p.getUniqueId(), slots);
+        p.openInventory(inv);
+    }
+
+    private void openExclusiveShop(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, SHOP_EXCLUSIVE_MENU);
+        Map<Integer, SpecialPurchase> slots = new HashMap<>();
+        addGemShopItem(inv, slots, 11, Material.NETHERITE_PICKAXE, "§b§lPICARETA 3x3", "exclusive", "3x3", 25);
+        addGemShopItem(inv, slots, 13, Material.DIAMOND_SWORD, "§c§lESPADA DE REPULSÃO X", "exclusive", "repulsion10", 20);
+        addGemShopItem(inv, slots, 15, Material.BOW, "§6§lARCO DO CAÇADOR", "exclusive", "balanced_bow", 35);
+        inv.setItem(22, button(Material.DIAMOND, "§bSaldo: " + gems(p) + " gemas"));
+        inv.setItem(26, button(Material.BARRIER, BACK_BUTTON));
+        specialPurchaseSlots.put(p.getUniqueId(), slots);
+        p.openInventory(inv);
+    }
+
+    private void addGemShopItem(Inventory inv, Map<Integer, SpecialPurchase> slots, int slot,
+                                Material icon, String name, String kind, String key, int price) {
+        ItemStack item = button(icon, name);
+        ItemMeta meta = item.getItemMeta();
+        meta.setLore(List.of("§7Preço: §b" + price + " gemas", "§eClique para comprar"));
+        item.setItemMeta(meta);
+        inv.setItem(slot, item);
+        slots.put(slot, new SpecialPurchase(kind, key, price, name));
+    }
+
+    private void buyGemPurchase(Player p, SpecialPurchase purchase) {
+        if (gems(p) < purchase.price()) {
+            msg(p, "§cGemas insuficientes. Você precisa de " + purchase.price() + ".");
+            return;
+        }
+        ItemStack item;
+        if (purchase.kind().equals("gear")) {
+            Material material = Material.matchMaterial(purchase.key());
+            if (material == null) return;
+            item = new ItemStack(material);
+        } else if (purchase.kind().equals("enchant")) {
+            String[] parts = purchase.key().split(":");
+            org.bukkit.enchantments.Enchantment enchant = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft(parts[0]));
+            if (enchant == null) { msg(p, "§cEncantamento indisponível nesta versão."); return; }
+            item = new ItemStack(Material.ENCHANTED_BOOK);
+            if (item.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta meta) {
+                meta.addStoredEnchant(enchant, Integer.parseInt(parts[1]), true);
+                item.setItemMeta(meta);
+            }
+        } else if (purchase.kind().equals("potion")) {
+            item = new ItemStack(Material.POTION);
+            if (item.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta) {
+                String key = purchase.key();
+                if (key.equals("turtle_master")) {
+                    org.bukkit.potion.PotionEffectType resistance = org.bukkit.potion.PotionEffectType.getByName("DAMAGE_RESISTANCE");
+                    org.bukkit.potion.PotionEffectType slowness = org.bukkit.potion.PotionEffectType.getByName("SLOW");
+                    if (resistance != null) meta.addCustomEffect(new org.bukkit.potion.PotionEffect(resistance, 20 * 20, 3), true);
+                    if (slowness != null) meta.addCustomEffect(new org.bukkit.potion.PotionEffect(slowness, 20 * 20, 3), true);
+                } else {
+                    String typeName = key.equals("fire_resistance") ? "FIRE_RESISTANCE" : key.toUpperCase(Locale.ROOT);
+                    org.bukkit.potion.PotionEffectType type = org.bukkit.potion.PotionEffectType.getByName(typeName);
+                    int duration = key.equals("fire_resistance") ? 20 * 300 : 20 * 90;
+                    int amplifier = key.equals("strength") || key.equals("regeneration") || key.equals("speed") ? 1 : 0;
+                    if (type != null) meta.addCustomEffect(new org.bukkit.potion.PotionEffect(type, duration, amplifier), true);
+                }
+                meta.setDisplayName(purchase.label());
+                item.setItemMeta(meta);
+            }
+        } else if (purchase.kind().equals("exclusive")) {
+            item = createExclusiveItem(purchase.key());
+            if (item == null) return;
+        } else return;
+
+        Map<Integer, ItemStack> leftovers = p.getInventory().addItem(item);
+        if (!leftovers.isEmpty()) {
+            p.getInventory().removeItem(item);
+            msg(p, "§cInventário cheio. Libere espaço para comprar.");
+            return;
+        }
+        if (purchase.key().equals("balanced_bow")) {
+            Map<Integer, ItemStack> arrows = p.getInventory().addItem(new ItemStack(Material.ARROW, 32));
+            if (!arrows.isEmpty()) arrows.values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
+        }
+        setGems(p, gems(p) - purchase.price());
+        msg(p, "§aCompra realizada: " + purchase.label() + " §7(-" + purchase.price() + " gemas).");
+    }
+
+    private ItemStack createExclusiveItem(String key) {
+        ItemStack item;
+        if (key.equals("3x3")) {
+            item = new ItemStack(Material.NETHERITE_PICKAXE);
+            ItemMeta meta = item.getItemMeta();
+            meta.setDisplayName("§b§lPICARETA 3x3");
+            meta.getPersistentDataContainer().set(customToolKey, PersistentDataType.STRING, "3x3");
+            item.setItemMeta(meta);
+            org.bukkit.enchantments.Enchantment efficiency = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("efficiency"));
+            org.bukkit.enchantments.Enchantment unbreaking = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+            if (efficiency != null) item.addUnsafeEnchantment(efficiency, 5);
+            if (unbreaking != null) item.addUnsafeEnchantment(unbreaking, 3);
+        } else if (key.equals("repulsion10")) {
+            item = new ItemStack(Material.DIAMOND_SWORD);
+            ItemMeta meta = item.getItemMeta(); meta.setDisplayName("§c§lESPADA DE REPULSÃO X"); item.setItemMeta(meta);
+            org.bukkit.enchantments.Enchantment knockback = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("knockback"));
+            org.bukkit.enchantments.Enchantment sharpness = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("sharpness"));
+            if (knockback != null) item.addUnsafeEnchantment(knockback, 10);
+            if (sharpness != null) item.addUnsafeEnchantment(sharpness, 5);
+        } else if (key.equals("balanced_bow")) {
+            item = new ItemStack(Material.BOW);
+            org.bukkit.enchantments.Enchantment power = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("power"));
+            org.bukkit.enchantments.Enchantment punch = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("punch"));
+            org.bukkit.enchantments.Enchantment flame = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("flame"));
+            org.bukkit.enchantments.Enchantment unbreaking = org.bukkit.enchantments.Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+            if (power != null) item.addUnsafeEnchantment(power, 5);
+            if (punch != null) item.addUnsafeEnchantment(punch, 2);
+            if (flame != null) item.addUnsafeEnchantment(flame, 1);
+            if (unbreaking != null) item.addUnsafeEnchantment(unbreaking, 3);
+            ItemMeta meta = item.getItemMeta(); meta.setDisplayName("§6§lARCO DO CAÇADOR"); item.setItemMeta(meta);
+        } else return null;
+        return item;
     }
 
     private void buyProduct(Player p, ShopProduct product, int amount) {
