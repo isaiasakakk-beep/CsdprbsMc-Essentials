@@ -93,7 +93,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 "colha trigo maduro", "derrote zumbis", "derrote esqueletos", "derrote creepers", "derrote endermen", "vença jogadores em combate"};
         Material[] icons = {Material.STONE, Material.DIAMOND, Material.ANCIENT_DEBRIS, Material.OBSIDIAN, Material.WHEAT,
                 Material.IRON_SWORD, Material.BOW, Material.GUNPOWDER, Material.ENDER_PEARL, Material.DIAMOND_SWORD};
-        int[] bases = {800, 8, 1, 128, 256, 50, 50, 25, 25, 2};
+        int[] bases = {2000, 32, 8, 512, 1024, 100, 100, 50, 50, 10};
         List<GemMission> pool = new ArrayList<>();
         for (int tier = 0; tier < 10; tier++) for (int a = 0; a < actions.length; a++) {
             int index = tier * 10 + a;
@@ -115,7 +115,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void ensureGemMissions(Player p, boolean weekly) {
         String base = "players." + id(p) + ".gemMissions." + (weekly ? "weekly" : "daily");
-        LocalDate date = LocalDate.now();
+        LocalDate date = LocalDate.now(java.time.ZoneId.of("America/Fortaleza"));
         String period = weekly ? date.with(DayOfWeek.MONDAY).toString() : date.toString();
         if (period.equals(getConfig().getString(base + ".period", ""))) return;
         getConfig().set(base, null);
@@ -144,9 +144,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             int index = getConfig().getInt(path + ".id", 0);
             GemMission mission = gemMission(index);
             if (!mission.action().equals(action)) continue;
-            int progress = Math.min(mission.target(), getConfig().getInt(path + ".progress", 0) + amount);
+            int target = mission.target() * (weekly ? 5 : 1);
+            int progress = Math.min(target, getConfig().getInt(path + ".progress", 0) + amount);
             getConfig().set(path + ".progress", progress);
-            if (progress >= mission.target()) {
+            if (progress >= target) {
                 addGems(p, mission.reward());
                 msg(p, "§b§lMISSÃO CONCLUÍDA! §fVocê recebeu §b" + mission.reward() + " gemas§f. Uma nova missão apareceu!");
                 getConfig().set(path + ".id", Math.floorMod(index + (weekly ? 17 : 11), 100));
@@ -165,9 +166,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String path = gemMissionPath(p, weekly, slot);
             GemMission mission = gemMission(getConfig().getInt(path + ".id", 0));
             int progress = getConfig().getInt(path + ".progress", 0);
+            int target = mission.target() * (weekly ? 5 : 1);
             ItemStack icon = button(mission.icon(), "§b§l" + mission.name());
             ItemMeta meta = icon.getItemMeta();
-            meta.setLore(List.of("§7" + mission.description(), "§7Progresso: §f" + progress + "/" + mission.target(),
+            meta.setLore(List.of("§7" + mission.description(), "§7Progresso: §f" + progress + "/" + target,
                     "§7Recompensa: §b" + mission.reward() + " gemas",
                     "§8" + (weekly ? "Reinicia toda segunda-feira" : "Muda diariamente; ao concluir, outra missão surge")));
             icon.setItemMeta(meta);
@@ -322,11 +324,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final List<ShopProduct> SHOP_PRODUCTS = buildShopProducts();
 
     private static boolean isNetheriteGear(Material material) {
-        String n = material.name();
-        return n.startsWith("NETHERITE_") && (n.endsWith("_SWORD") || n.endsWith("_PICKAXE")
-                || n.endsWith("_AXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")
-                || n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS")
-                || n.endsWith("_BOOTS"));
+        return material.name().startsWith("NETHERITE_")
+                && !material.name().equals("NETHERITE_UPGRADE_SMITHING_TEMPLATE");
     }
 
     private static List<ShopProduct> buildShopProducts() {
@@ -1768,8 +1767,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (item.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta) {
                 String key = purchase.key();
                 if (key.equals("turtle_master")) {
-                    org.bukkit.potion.PotionEffectType resistance = org.bukkit.potion.PotionEffectType.getByName("DAMAGE_RESISTANCE");
-                    org.bukkit.potion.PotionEffectType slowness = org.bukkit.potion.PotionEffectType.getByName("SLOW");
+                    org.bukkit.potion.PotionEffectType resistance = org.bukkit.potion.PotionEffectType.getByName("RESISTANCE");
+                    org.bukkit.potion.PotionEffectType slowness = org.bukkit.potion.PotionEffectType.getByName("SLOWNESS");
                     if (resistance != null) meta.addCustomEffect(new org.bukkit.potion.PotionEffect(resistance, 20 * 20, 3), true);
                     if (slowness != null) meta.addCustomEffect(new org.bukkit.potion.PotionEffect(slowness, 20 * 20, 3), true);
                 } else {
@@ -1792,10 +1791,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             return;
         }
         p.getInventory().addItem(item);
-        if (purchase.key().equals("balanced_bow")) {
-            Map<Integer, ItemStack> arrows = p.getInventory().addItem(new ItemStack(Material.ARROW, 32));
-            if (!arrows.isEmpty()) arrows.values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-        }
         setGems(p, gems(p) - purchase.price());
         msg(p, "§aCompra realizada: " + purchase.label() + " §7(-" + purchase.price() + " gemas).");
     }
