@@ -550,6 +550,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         event.quitMessage(LegacyComponentSerializer.legacySection().deserialize(playerTag(leavingPlayer) + " §f§l" + leavingPlayer.getName() + clanTag(leavingPlayer) + " §esaiu do servidor."));
         UUID leaving = leavingPlayer.getUniqueId();
         tagCache.remove(leaving);
+        sidebarEntries.remove(leaving);
         Bukkit.getScheduler().runTask(this, this::refreshAllNameplates);
         cancelTrade(event.getPlayer(), "Um jogador saiu do servidor.");
         org.bukkit.scheduler.BukkitTask backTask = pendingBackTasks.remove(leaving);
@@ -585,6 +586,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             giveCompass(p);
             giveAdminCompass(p);
             killStreaks.put(p.getUniqueId(), getConfig().getInt("players." + id(p) + ".killStreak", 0));
+            if (getConfig().getBoolean("players." + id(p) + ".backUsedOnce", false)) backUsedOnce.add(p.getUniqueId());
             updatePlayerTag(p);
             Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 20L);
             Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 60L);
@@ -747,7 +749,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private String memberTag() {
-        return "§8[§e§lM§6§lE§e§lM§6§lB§e§lR§6§lO§8]";
+        return "§8[§e§lM §6§lE §e§lM §6§lB §e§lR §6§lO§8]";
     }
 
     private void addReputation(Player player, int amount) {
@@ -1481,7 +1483,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.equals(MENU) || title.equals(TAG_ADMIN_MENU) || title.equals(TAG_EDIT_MENU) || title.equals(TRADE_TARGET_MENU) || title.equals(TRADE_REQUEST_MENU) || title.equals(BANK_MENU) || title.equals(PROFILE_MENU) || title.equals(RANKINGS_MENU) || title.equals(PAY_TARGET_MENU) || title.equals(PAY_AMOUNT_MENU) || title.equals(AUCTION_ITEM_MENU) || title.equals(AUCTION_PRICE_MENU) || title.equals(TRADE_MENU) || title.equals(AUCTION_MENU) || title.equals(SHOP_SEARCH_MENU) || title.equals(SHOP) || title.equals(CLANS) || title.equals(CLAN_INVITE_MENU) || title.equals(CLAN_BROWSER_MENU) || title.equals(CLAN_REQUESTS_MENU) || title.equals(CLAN_INVITES_MENU) || title.equals(CLAN_MANAGE_MENU) || title.equals(CLAN_MEMBER_ACTION_MENU) || title.equals(CLAN_DISSOLVE_MENU) || title.equals(CLAN_INFO_MENU) || title.equals(BOUNTY_MENU) || title.equals(BOUNTY_TARGET_MENU) || title.equals(BOUNTY_AMOUNT_MENU) || title.equals(CONTRACT_MENU) || title.equals(TREASURE_MENU) || title.equals(SELL_SELECT) || title.equals(SELL_CONFIRM) || title.equals(SELL_QUANTITY) || title.equals(CLAN_COLORS) || title.equals(MISSIONS)
                 || title.equals(TPA_MENU) || title.equals(TPA_REQUEST_MENU)
                 || title.equals(HOME_MENU) || title.equals(HOME_ACTION_MENU)
-                || title.equals(WARP_MENU) || title.equals(SHOP_CATEGORIES)
+                || title.equals(WARP_MENU) || title.equals(SHOP_MAIN_MENU) || title.equals(SHOP_SPECIAL_MENU) || title.equals(SHOP_EXCLUSIVE_MENU) || title.equals(SHOP_CATEGORIES)
                 || title.startsWith(SHOP_CATEGORY_PREFIX)) {
             event.setCancelled(true);
         }
@@ -3169,6 +3171,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         p.teleportAsync(destination).thenAccept(success -> Bukkit.getScheduler().runTask(this, () -> {
             if (success) {
                 backUsedOnce.add(p.getUniqueId());
+                getConfig().set("players." + id(p) + ".backUsedOnce", true);
                 getConfig().set(path, null); saveConfig();
                 msg(p, "§aVocê voltou ao local da sua morte!");
             } else msg(p, "§cNão foi possível voltar ao local da sua morte.");
