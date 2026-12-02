@@ -1154,6 +1154,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.equals(plain(CLAN_MEMBER_ACTION_MENU)) || title.equals(plain(CLAN_DISSOLVE_MENU)) || title.equals(plain(CLAN_INFO_MENU))
                 || title.equals(plain(BOUNTY_MENU)) || title.equals(plain(BOUNTY_TARGET_MENU)) || title.equals(plain(BOUNTY_AMOUNT_MENU)) || title.equals(plain(CONTRACT_MENU)) || title.equals(plain(TREASURE_MENU)) || title.equals(plain(SHOP))
                 || title.equals(plain(SHOP_MAIN_MENU)) || title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))
+                || title.equals(plain(SHOP_MAIN_MENU)) || title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))
                 || title.equals(plain(SHOP_CATEGORIES))
                 || title.startsWith(plain(SHOP_CATEGORY_PREFIX));
         if (!managed) return;
@@ -1775,12 +1776,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (item == null) return;
         } else return;
 
-        Map<Integer, ItemStack> leftovers = p.getInventory().addItem(item);
-        if (!leftovers.isEmpty()) {
-            p.getInventory().removeItem(item);
+        if (p.getInventory().firstEmpty() == -1) {
             msg(p, "§cInventário cheio. Libere espaço para comprar.");
             return;
         }
+        p.getInventory().addItem(item);
         if (purchase.key().equals("balanced_bow")) {
             Map<Integer, ItemStack> arrows = p.getInventory().addItem(new ItemStack(Material.ARROW, 32));
             if (!arrows.isEmpty()) arrows.values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
@@ -2992,6 +2992,32 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Mission m = missions().stream().filter(x -> x.id().equals(missionId)).findFirst().orElse(null);
         if (m == null) return;
         getConfig().set(path + ".progress", Math.min(m.target(), getConfig().getInt(path + ".progress") + amount));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void exclusivePickaxeBreak(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        if (areaBreakGuard.contains(uuid)) return;
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        if (!tool.hasItemMeta() || !"3x3".equals(tool.getItemMeta().getPersistentDataContainer()
+                .get(customToolKey, PersistentDataType.STRING))) return;
+        org.bukkit.block.Block center = event.getBlock();
+        org.bukkit.block.BlockFace facing = player.getFacing();
+        org.bukkit.block.BlockFace side = (facing == org.bukkit.block.BlockFace.EAST
+                || facing == org.bukkit.block.BlockFace.WEST)
+                ? org.bukkit.block.BlockFace.SOUTH : org.bukkit.block.BlockFace.EAST;
+        areaBreakGuard.add(uuid);
+        try {
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                if (a == 0 && b == 0) continue;
+                org.bukkit.block.Block target = center.getRelative(side, a)
+                        .getRelative(org.bukkit.block.BlockFace.UP, b);
+                if (target.getType().isAir() || target.getType().getHardness() < 0
+                        || target.getState() instanceof org.bukkit.block.Container) continue;
+                player.breakBlock(target);
+            }
+        } finally { areaBreakGuard.remove(uuid); }
     }
 
     @EventHandler
