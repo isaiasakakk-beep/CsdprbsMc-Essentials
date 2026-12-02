@@ -915,6 +915,15 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         };
     }
 
+    private String prestigeGlyph(int rank) {
+        return switch (rank) {
+            case 1 -> "\uE001";
+            case 2 -> "\uE002";
+            case 3 -> "\uE003";
+            default -> "";
+        };
+    }
+
     private final Map<UUID, Scoreboard> nameplateBoards = new ConcurrentHashMap<>();
 
     private void updatePlayerTag(Player ignored) {
@@ -940,15 +949,22 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Map<String, Integer> killRanks = buildRanks("kills");
         Map<String, Integer> prestigeRanks = buildPrestigeRanks();
         Map<UUID, String> prefixes = new HashMap<>();
-        Map<UUID, String> suffixes = new HashMap<>();
+        Map<UUID, Component> suffixes = new HashMap<>();
         Set<String> activeTeams = new HashSet<>();
         for (Player target : online) {
             String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
             activeTeams.add(teamName);
             prefixes.put(target.getUniqueId(), safeTeamText(playerTag(target)));
             int prestige = prestigeRanks.getOrDefault(id(target), -1);
-            String wealthOrPrestige = prestige > 0 ? prestigeText(prestige) : "§a" + compactMoney(money(target));
-            suffixes.put(target.getUniqueId(), safeTeamText(clanTag(target) + " §7| " + wealthOrPrestige));
+            Component suffix = LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + " §7| ");
+            if (prestige > 0) {
+                suffix = suffix.append(Component.text(prestigeGlyph(prestige))
+                        .font(net.kyori.adventure.key.Key.key("csdprbsmc:prestige")));
+            } else {
+                suffix = suffix.append(LegacyComponentSerializer.legacySection()
+                        .deserialize("§a" + compactMoney(money(target))));
+            }
+            suffixes.put(target.getUniqueId(), suffix);
         }
 
         for (Player viewer : online) {
@@ -969,7 +985,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 Team team = board.getTeam(teamName);
                 if (team == null) team = board.registerNewTeam(teamName);
                 team.prefix(LegacyComponentSerializer.legacySection().deserialize(prefixes.get(target.getUniqueId())));
-                team.suffix(LegacyComponentSerializer.legacySection().deserialize(suffixes.get(target.getUniqueId())));
+                team.suffix(suffixes.get(target.getUniqueId()));
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
                 team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.ALWAYS);
                 Team previous = board.getEntryTeam(target.getName());
@@ -1704,7 +1720,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_CHESTPLATE, "§bPeitoral de Netherite", "gear", "NETHERITE_CHESTPLATE", 15);
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_LEGGINGS, "§bCalças de Netherite", "gear", "NETHERITE_LEGGINGS", 15);
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_BOOTS, "§bBotas de Netherite", "gear", "NETHERITE_BOOTS", 10);
-        addGemShopItem(inv, slots, slot++, Material.NETHERITE_INGOT, "§bBarra de Netherite", "gear", "NETHERITE_INGOT", 15);
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_PICKAXE, "§bPicareta de Netherite", "gear", "NETHERITE_PICKAXE", 15);
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_AXE, "§bMachado de Netherite", "gear", "NETHERITE_AXE", 15);
         addGemShopItem(inv, slots, slot++, Material.NETHERITE_SHOVEL, "§bPá de Netherite", "gear", "NETHERITE_SHOVEL", 10);
@@ -1866,15 +1881,22 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void respondTpa(Player target, boolean accept) {
-        UUID requesterId = tpa.remove(target.getUniqueId());
-        Long created = tpaCreated.remove(target.getUniqueId());
-        boolean targetComesToRequester = tpaHere.getOrDefault(target.getUniqueId(), false);
-        tpaHere.remove(target.getUniqueId());
+        UUID targetId = target.getUniqueId();
+        UUID requesterId = tpa.get(targetId);
+        Long created = tpaCreated.get(targetId);
+        boolean targetComesToRequester = tpaHere.getOrDefault(targetId, false);
         if (requesterId == null || created == null) { msg(target, "Você não tem pedidos."); openTpaRequests(target); return; }
         Player requester = Bukkit.getPlayer(requesterId);
         if (System.currentTimeMillis() - created > 60_000L || requester == null) {
+            tpa.remove(targetId); tpaCreated.remove(targetId); tpaHere.remove(targetId);
             msg(target, "Pedido expirado ou jogador offline."); openTpaMenu(target); return;
         }
+        if (accept && (inCombat(target) || inCombat(requester))) {
+            msg(target, "§cO pedido não pode ser aceito enquanto um dos jogadores estiver em combate.");
+            openTpaRequests(target);
+            return;
+        }
+        tpa.remove(targetId); tpaCreated.remove(targetId); tpaHere.remove(targetId);
         if (accept) { if (targetComesToRequester) target.teleport(requester.getLocation()); else requester.teleport(target.getLocation()); msg(target, "Pedido aceito."); msg(requester, "Seu pedido foi aceito."); }
         else { msg(target, "Pedido recusado."); msg(requester, "Seu pedido foi recusado."); }
         openTpaMenu(target);
