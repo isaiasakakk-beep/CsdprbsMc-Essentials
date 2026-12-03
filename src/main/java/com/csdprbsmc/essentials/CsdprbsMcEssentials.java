@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.util.concurrent.ThreadLocalRandom;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public final class CsdprbsMcEssentials extends JavaPlugin
         implements Listener, CommandExecutor {
@@ -55,7 +57,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final String SELL_QUANTITY = "§8§lESCOLHA A QUANTIDADE";
     private static final String CLAN_COLORS = "§8§lCORES DO CLAN";
     private static final String MISSIONS = "§8§lMISSÕES E RECOMPENSAS";
-    private static final String WEEKLY_MISSIONS = "§8§lMISSÕES SEMANAIS";
+    private static final String WEEKLY_MISSIONS = "§8§lMISSÕES SEMANAIS DE GEMAS";
+    private static final String WEEKLY_MONEY_MISSIONS = "§8§lMISSÕES SEMANAIS DE DINHEIRO";
     private static final String SPECIFIC_MISSIONS = "§8§lMISSÕES ESPECÍFICAS";
     private static final String CLAN_INVITE_MENU = "§8§lCONVIDAR JOGADORES";
     private static final String CLAN_BROWSER_MENU = "§8§lCLANS DISPONÍVEIS";
@@ -483,7 +486,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void addGems(Player p, double amount) {
-        if (amount > 0 && Double.isFinite(amount)) setGems(p, gems(p) + amount);
+        if (amount <= 0 || !Double.isFinite(amount)) return;
+        boolean hasPrestige = buildPrestigeRanks().containsKey(id(p));
+        double finalAmount = hasPrestige ? amount * 2.0 : amount;
+        setGems(p, gems(p) + finalAmount);
+        if (hasPrestige) msg(p, "§dPrestígio ativo: recompensa de gemas dobrada! §b+" + finalAmount + " gemas");
     }
 
     private double money(Player p) {
@@ -551,7 +558,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         UUID leaving = leavingPlayer.getUniqueId();
         tagCache.remove(leaving);
         sidebarEntries.remove(leaving);
-        Bukkit.getScheduler().runTask(this, this::refreshAllNameplates);
+        Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 1L);
         cancelTrade(event.getPlayer(), "Um jogador saiu do servidor.");
         org.bukkit.scheduler.BukkitTask backTask = pendingBackTasks.remove(leaving);
         if (backTask != null) backTask.cancel();
@@ -570,6 +577,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         pendingBountyTarget.remove(leaving);
         selectedClanMember.remove(leaving);
         pendingClanColorPart.remove(leaving);
+        getConfig().set("players." + leaving + ".playedHours", leavingPlayer.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0);
+        saveConfig();
         event.getPlayer().setCustomName(null);
         event.getPlayer().setCustomNameVisible(false);
         tpa.entrySet().removeIf(entry -> entry.getKey().equals(leaving) || entry.getValue().equals(leaving));
@@ -701,7 +710,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             double reward = 100.0 + Math.max(0, streak - 1) * 25.0;
             addMoney(killer, reward);
             refreshPlayerTags();
-            msg(killer, "Você ganhou §a$" + String.format(Locale.US, "%.0f", reward) + " §fpor uma kill! Sequência: " + streak);
+            msg(killer, "Você ganhou §a$" + String.format(Locale.US, "%.0f", reward) + " §fpor uma kill!");
+            killer.sendTitle("§c§lCOMBO x" + streak, "§fSequência de eliminações", 0, 25, 8);
+            killer.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§c§lCOMBO §f×" + streak));
             for (int milestone : new int[]{10, 20, 35, 50, 75, 100}) if (streak == milestone) Bukkit.broadcastMessage("§c§l[SEQUÊNCIA] §e" + killer.getName() + " alcançou " + milestone + " kills consecutivas!");
             addReputation(killer, 1); addReputation(victim, -1);
             int lost = killStreaks.getOrDefault(victim.getUniqueId(), 0);
@@ -751,7 +762,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private String memberTag() {
-        return "§8[§e§lM §6§lE §e§lM §6§lB §e§lR §6§lO§8]";
+        return "§8[§e§lMEMBRO§8]";
     }
 
     private void addReputation(Player player, int amount) {
@@ -896,9 +907,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (players == null) return Map.of();
         List<Map.Entry<String, Double>> sorted = new ArrayList<>();
         for (String uuid : players.getKeys(false)) {
-            double score = (getConfig().getDouble("players." + uuid + ".money", 0.0)
-                    + getConfig().getDouble("players." + uuid + ".gems", 0.0)
-                    + getConfig().getDouble("players." + uuid + ".kills", 0.0)) / 3.0;
+            double hours = getConfig().getDouble("players." + uuid + ".playedHours", 0.0);
+            try {
+                Player online = Bukkit.getPlayer(UUID.fromString(uuid));
+                if (online != null) hours = online.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0;
+            } catch (IllegalArgumentException ignored) { }
+            double score = getConfig().getDouble("players." + uuid + ".kills", 0.0)
+                    + getConfig().getDouble("players." + uuid + ".gems", 0.0) + hours;
             if (score > 0) sorted.add(Map.entry(uuid, score));
         }
         sorted.sort(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry::getKey));
@@ -1034,7 +1049,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 LegacyComponentSerializer.legacySection().deserialize("§e§lCSDPBRS MC"));
         objective.displayName(LegacyComponentSerializer.legacySection().deserialize("§e§lCSDPBRS MC"));
         objective.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.SIDEBAR);
-        for (String old : sidebarEntries.getOrDefault(player.getUniqueId(), List.of())) board.resetScores(old);
+        List<String> previousEntries = sidebarEntries.getOrDefault(player.getUniqueId(), List.of());
         List<String> lines = new ArrayList<>();
         lines.add("§c§lSEMI-ANARQUIA");
         lines.add("§7 ");
@@ -1053,9 +1068,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         int score = lines.size();
         for (int i = 0; i < lines.size(); i++) {
             String entry = lines.get(i) + "§" + "0123456789abcdef".charAt(i);
-            objective.getScore(entry).setScore(score--);
             rendered.add(entry);
         }
+        for (String old : previousEntries) if (!rendered.contains(old)) board.resetScores(old);
+        for (String entry : rendered) objective.getScore(entry).setScore(score--);
         sidebarEntries.put(player.getUniqueId(), rendered);
     }
 
@@ -1118,6 +1134,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(14, button(Material.GOLD_INGOT, "§f§6§lLEILÃO"));
         inv.setItem(15, button(Material.EMERALD, "§f§e§lTROCAS"));
         inv.setItem(16, button(Material.CHEST, "§f§6§lLOJA"));
+        inv.setItem(19, button(Material.SHIELD, "§e§lCLANS"));
+        inv.setItem(20, button(Material.EXPERIENCE_BOTTLE, "§b§lMISSÕES DE GEMAS"));
+        inv.setItem(21, button(Material.CLOCK, "§a§lMISSÕES SEMANAIS DE DINHEIRO"));
+        inv.setItem(22, button(Material.DIAMOND, "§b§lMISSÕES SEMANAIS DE GEMAS"));
 
         p.openInventory(inv);
     }
@@ -1179,6 +1199,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.equals(plain(CLANS)) || title.equals(plain(CLAN_INVITE_MENU)) || title.equals(plain(CLAN_BROWSER_MENU))
                 || title.equals(plain(CLAN_REQUESTS_MENU)) || title.equals(plain(CLAN_INVITES_MENU)) || title.equals(plain(CLAN_MANAGE_MENU))
                 || title.equals(plain(CLAN_MEMBER_ACTION_MENU)) || title.equals(plain(CLAN_DISSOLVE_MENU)) || title.equals(plain(CLAN_INFO_MENU))
+                || title.equals(plain(WEEKLY_MONEY_MISSIONS))
                 || title.equals(plain(BOUNTY_MENU)) || title.equals(plain(BOUNTY_TARGET_MENU)) || title.equals(plain(BOUNTY_AMOUNT_MENU)) || title.equals(plain(CONTRACT_MENU)) || title.equals(plain(TREASURE_MENU)) || title.equals(plain(SHOP))
                 || title.equals(plain(SHOP_MAIN_MENU)) || title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))
                 || title.equals(plain(SHOP_MAIN_MENU)) || title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))
@@ -1208,7 +1229,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else if (title.equals(plain(BOUNTY_AMOUNT_MENU))) openBountyTargetMenu(p);
             else if (title.equals(plain(SHOP_SEARCH_MENU))) openNormalShop(p);
             else if (title.equals(plain(CLAN_INVITE_MENU)) || title.equals(plain(CLAN_BROWSER_MENU)) || title.equals(plain(CLAN_REQUESTS_MENU)) || title.equals(plain(CLAN_INVITES_MENU))) openClanMenu(p);
-            else if (title.equals(plain(WEEKLY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))) openMissions(p);
+            else if (title.equals(plain(WEEKLY_MISSIONS))) openGemMissionMenu(p, false);
+            else if (title.equals(plain(WEEKLY_MONEY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))) openMenu(p);
             else if (title.equals(plain(CLAN_COLORS)) || title.equals(plain(MISSIONS)) || title.equals(plain(CONTRACT_MENU)) || title.equals(plain(TREASURE_MENU))) openMenu(p);
             else if (title.equals(plain(SHOP_CATEGORIES))) openShop(p);
             else if (title.startsWith(plain(SHOP_CATEGORY_PREFIX))) openNormalShop(p);
@@ -1245,6 +1267,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 case "LEILÃO" -> openAuction(p);
                 case "TROCAS" -> openTradeTargetMenu(p);
                 case "LOJA" -> openShop(p);
+                case "CLANS" -> openClanMenu(p);
+                case "MISSÕES DE GEMAS" -> openMissions(p);
+                case "MISSÕES SEMANAIS DE DINHEIRO" -> openChallengeMenu(p, true);
+                case "MISSÕES SEMANAIS DE GEMAS" -> openGemMissionMenu(p, true);
                 default -> { }
             }
         } else if (title.equals(plain(SELL_SELECT))) {
@@ -1279,7 +1305,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         } else if (title.equals(plain(MISSIONS))) {
             if (name.equals("MISSÕES SEMANAIS")) openGemMissionMenu(p, true);
         } else if (title.equals(plain(WEEKLY_MISSIONS))) {
-        } else if (title.equals(plain(WEEKLY_MISSIONS))) {
+            // Missões semanais de gemas: painel de acompanhamento de progresso.
+        } else if (title.equals(plain(WEEKLY_MONEY_MISSIONS))) {
             if (name.startsWith("DESAFIO: ") || name.startsWith("RESGATADA: ")) claimChallenge(p, name.substring(name.indexOf(": ") + 2), true);
         } else if (title.equals(plain(SPECIFIC_MISSIONS))) {
             if (name.startsWith("DESAFIO: ") || name.startsWith("RESGATADA: ")) claimChallenge(p, name.substring(name.indexOf(": ") + 2), false);
@@ -3112,7 +3139,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openChallengeMenu(Player p, boolean weekly) {
         List<Challenge> challenges = weekly ? weeklyChallenges() : specificChallenges();
-        String title = weekly ? WEEKLY_MISSIONS : SPECIFIC_MISSIONS;
+        String title = weekly ? WEEKLY_MONEY_MISSIONS : SPECIFIC_MISSIONS;
         Inventory inv = Bukkit.createInventory(null, 36, title);
         int[] slots = weekly ? new int[]{10, 12, 14, 16} : new int[]{11, 13, 15};
         for (int i = 0; i < challenges.size(); i++) {
@@ -3417,24 +3444,48 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void resetPlayerData(CommandSender sender) {
-        for (String key : List.of("players", "warps", "clans", "clan-invites", "clan-applications", "auction", "bounties", "contracts", "missions", "death-back")) getConfig().set(key, null);
+        for (String key : List.of("players", "warps", "clans", "clan-invites", "clan-applications", "auction", "bounties", "contracts", "missions", "death-back", "reputations")) getConfig().set(key, null);
         killStreaks.clear();
         backUsedOnce.clear();
         for (org.bukkit.scheduler.BukkitTask task : pendingBackTasks.values()) task.cancel();
         pendingBackTasks.clear();
+        Set<UUID> onlineIds = new HashSet<>();
         for (Player online : Bukkit.getOnlinePlayers()) {
-            String base = "players." + online.getUniqueId();
+            UUID uuid = online.getUniqueId(); onlineIds.add(uuid);
+            online.getInventory().clear();
+            online.getInventory().setArmorContents(new ItemStack[4]);
+            online.getInventory().setItemInOffHand(null);
+            online.getEnderChest().clear();
+            online.setStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE, 0);
+            online.setStatistic(org.bukkit.Statistic.DEATHS, 0);
+            String base = "players." + uuid;
             getConfig().set(base + ".name", online.getName());
             getConfig().set(base + ".money", 100.0);
             getConfig().set(base + ".kills", 0);
-            getConfig().set(base + ".bank", 0);
-            giveCompass(online);
-            updatePlayerTag(online);
+            getConfig().set(base + ".gems", 0.0);
+            getConfig().set(base + ".bank", 0.0);
+            getConfig().set(base + ".playedHours", 0.0);
+            online.saveData();
         }
+        for (World world : Bukkit.getWorlds()) {
+            Path playerData = world.getWorldFolder().toPath().resolve("playerdata");
+            if (!Files.isDirectory(playerData)) continue;
+            try (var files = Files.list(playerData)) {
+                files.filter(file -> file.getFileName().toString().endsWith(".dat")).forEach(file -> {
+                    String filename = file.getFileName().toString();
+                    try {
+                        UUID uuid = UUID.fromString(filename.substring(0, filename.length() - 4));
+                        if (!onlineIds.contains(uuid)) Files.deleteIfExists(file);
+                    } catch (Exception ex) { getLogger().warning("Não foi possível limpar playerdata " + filename + ": " + ex.getMessage()); }
+                });
+            } catch (Exception ex) { getLogger().warning("Falha ao limpar playerdata de " + world.getName() + ": " + ex.getMessage()); }
+        }
+        for (String npc : List.of("topkills", "topmoney", "lojista")) removeManagedNpc(npc);
+        getConfig().set("managed-npcs", null);
         saveConfig();
-        refreshPlayerTags();
-        refreshNpcHolograms();
-        sender.sendMessage("§aDados dos jogadores resetados. Configurações e NPCs preservados.");
+        for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); updatePlayerTag(online); online.updateInventory(); }
+        refreshPlayerTags(); refreshSidebarAll(); refreshNpcHolograms();
+        sender.sendMessage("§aReset completo: dados do plugin, inventários e Ender Chests (inclusive offline) foram limpos. Configurações preservadas.");
     }
 
     private void handleNpcCommand(Player p, String[] args) {
