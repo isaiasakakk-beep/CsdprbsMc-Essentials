@@ -2710,7 +2710,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                     handleNpcCommand(p, args);
                 } else if (args.length >= 1 && args[0].equalsIgnoreCase("reset")) {
                     if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Sem permissão."); return true; }
-                    if (args.length < 2 || !args[1].equalsIgnoreCase("confirmar")) msg(p, "§cATENÇÃO: /ess reset confirmar limpa dados de jogadores, dinheiro, kills, homes, warps e clans. Faça backup antes.");
+                    if (args.length < 2 || !args[1].equalsIgnoreCase("confirmar")) msg(p, "§cATENÇÃO: /ess reset confirmar apaga dados do plugin, inventários, armaduras, Ender Chests, estatísticas e avanços de jogadores offline e online. Faça backup antes.");
                     else resetPlayerData(p);
                 } else if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
                     try { handleMainMenuChoice(p, Integer.parseInt(args[1])); }
@@ -3484,6 +3484,18 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                     } catch (Exception ex) { getLogger().warning("Não foi possível limpar playerdata " + filename + ": " + ex.getMessage()); }
                 });
             } catch (Exception ex) { getLogger().warning("Falha ao limpar playerdata de " + world.getName() + ": " + ex.getMessage()); }
+            Path advancements = world.getWorldFolder().toPath().resolve("advancements");
+            if (Files.isDirectory(advancements)) {
+                try (var files = Files.list(advancements)) {
+                    files.filter(file -> file.getFileName().toString().endsWith(".json")).forEach(file -> {
+                        String filename = file.getFileName().toString();
+                        try {
+                            UUID uuid = UUID.fromString(filename.substring(0, filename.length() - 5));
+                            if (!onlineIds.contains(uuid)) Files.deleteIfExists(file);
+                        } catch (Exception ex) { getLogger().warning("Não foi possível limpar avanços " + filename + ": " + ex.getMessage()); }
+                    });
+                } catch (Exception ex) { getLogger().warning("Falha ao limpar avanços de " + world.getName() + ": " + ex.getMessage()); }
+            }
             Path stats = world.getWorldFolder().toPath().resolve("stats");
             if (Files.isDirectory(stats)) {
                 try (var files = Files.list(stats)) {
