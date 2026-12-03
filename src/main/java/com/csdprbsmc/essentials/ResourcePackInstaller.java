@@ -46,13 +46,45 @@ public final class ResourcePackInstaller {
             Path bedrockPack = root.resolve("CSDPRBS-Bedrock.mcpack");
             zip(bedrockPack, bedrockFiles);
 
-            // Geyser scans this directory for Bedrock resource packs.
-            Path geyserPacks = plugin.getDataFolder().toPath().getParent().resolve("Geyser").resolve("packs");
-            if (Files.isDirectory(geyserPacks)) {
-                Files.copy(bedrockPack, geyserPacks.resolve(bedrockPack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                plugin.getLogger().info("Pacote Bedrock copiado para a pasta de packs do Geyser.");
-            } else {
-                plugin.getLogger().warning("Geyser/packs não encontrado. O pacote Bedrock ficou em " + bedrockPack);
+            // Geyser custom-items v2: the mapping and Bedrock pack must both be installed.
+            String mapping = "{\\n" +
+                    "  \\"format_version\\": 2,\\n" +
+                    "  \\"items\\": {\\n" +
+                    "    \\"minecraft:diamond\\": [\\n" +
+                    "      {\\n" +
+                    "        \\"type\\": \\"definition\\",\\n" +
+                    "        \\"model\\": \\"csdprbsmc:gem\\",\\n" +
+                    "        \\"bedrock_identifier\\": \\"csdprbsmc:gem\\",\\n" +
+                    "        \\"display_name\\": \\"Gema CSDPRBS\\",\\n" +
+                    "        \\"bedrock_options\\": { \\"icon\\": \\"csdprbsmc_gem\\", \\"creative_category\\": \\"none\\" }\\n" +
+                    "      }\\n" +
+                    "    ]\\n" +
+                    "  }\\n" +
+                    "}\\n";
+            Path mappingFile = root.resolve("CSDPRBS-Geyser-Mapping-v2.json");
+            Files.writeString(mappingFile, mapping, StandardCharsets.UTF_8);
+
+            Path pluginsDirectory = plugin.getDataFolder().toPath().getParent();
+            boolean installedIntoGeyser = false;
+            if (Files.isDirectory(pluginsDirectory)) {
+                try (DirectoryStream<Path> directories = Files.newDirectoryStream(pluginsDirectory)) {
+                    for (Path directory : directories) {
+                        String folder = directory.getFileName().toString();
+                        if (!Files.isDirectory(directory) ||
+                                !(folder.equalsIgnoreCase("Geyser") || folder.startsWith("Geyser-"))) continue;
+                        Path geyserPacks = directory.resolve("packs");
+                        Path customMappings = directory.resolve("custom_mappings");
+                        Files.createDirectories(geyserPacks);
+                        Files.createDirectories(customMappings);
+                        Files.copy(bedrockPack, geyserPacks.resolve(bedrockPack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                        Files.copy(mappingFile, customMappings.resolve("csdprbsmc-items-v2.json"), StandardCopyOption.REPLACE_EXISTING);
+                        plugin.getLogger().info("Pacote Bedrock e mapeamento v2 instalados em " + folder + ".");
+                        installedIntoGeyser = true;
+                    }
+                }
+            }
+            if (!installedIntoGeyser) {
+                plugin.getLogger().warning("Pasta do Geyser não encontrada. Copie CSDPRBS-Bedrock.mcpack para Geyser/packs e CSDPRBS-Geyser-Mapping-v2.json para Geyser/custom_mappings.");
             }
 
             Files.writeString(root.resolve("LEIA-ME.txt"),
