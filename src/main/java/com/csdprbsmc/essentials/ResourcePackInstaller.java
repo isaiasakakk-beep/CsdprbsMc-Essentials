@@ -47,20 +47,25 @@ public final class ResourcePackInstaller {
             zip(bedrockPack, bedrockFiles);
 
             // Geyser custom-items v2: the mapping and Bedrock pack must both be installed.
-            String mapping = "{\\n" +
-                    "  \\"format_version\\": 2,\\n" +
-                    "  \\"items\\": {\\n" +
-                    "    \\"minecraft:diamond\\": [\\n" +
-                    "      {\\n" +
-                    "        \\"type\\": \\"definition\\",\\n" +
-                    "        \\"model\\": \\"csdprbsmc:gem\\",\\n" +
-                    "        \\"bedrock_identifier\\": \\"csdprbsmc:gem\\",\\n" +
-                    "        \\"display_name\\": \\"Gema CSDPRBS\\",\\n" +
-                    "        \\"bedrock_options\\": { \\"icon\\": \\"csdprbsmc_gem\\", \\"creative_category\\": \\"none\\" }\\n" +
-                    "      }\\n" +
-                    "    ]\\n" +
-                    "  }\\n" +
-                    "}\\n";
+            String mapping = """
+                    {
+                      "format_version": 2,
+                      "items": {
+                        "minecraft:diamond": [
+                          {
+                            "type": "definition",
+                            "model": "csdprbsmc:gem",
+                            "bedrock_identifier": "csdprbsmc:gem",
+                            "display_name": "Gema CSDPRBS",
+                            "bedrock_options": {
+                              "icon": "csdprbsmc_gem",
+                              "creative_category": "none"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                    """;
             Path mappingFile = root.resolve("CSDPRBS-Geyser-Mapping-v2.json");
             Files.writeString(mappingFile, mapping, StandardCharsets.UTF_8);
 
