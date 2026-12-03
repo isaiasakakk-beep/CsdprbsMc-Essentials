@@ -446,6 +446,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @Override
     public void onDisable() {
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            getConfig().set("players." + id(online) + ".playedHours", online.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0);
+        }
         saveConfig();
     }
 
@@ -759,6 +762,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         saveConfig();
         msg(victim, "§eSeu local de morte foi salvo! Use §aBACK §ena bússola para voltar em até 30 minutos.");
         event.getDrops().removeIf(this::isCompass);
+        Bukkit.getScheduler().runTaskLater(this, this::refreshAllNameplates, 1L);
+        Bukkit.getScheduler().runTaskLater(this, this::refreshSidebarAll, 1L);
     }
 
     private String memberTag() {
@@ -3479,6 +3484,18 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                     } catch (Exception ex) { getLogger().warning("Não foi possível limpar playerdata " + filename + ": " + ex.getMessage()); }
                 });
             } catch (Exception ex) { getLogger().warning("Falha ao limpar playerdata de " + world.getName() + ": " + ex.getMessage()); }
+            Path stats = world.getWorldFolder().toPath().resolve("stats");
+            if (Files.isDirectory(stats)) {
+                try (var files = Files.list(stats)) {
+                    files.filter(file -> file.getFileName().toString().endsWith(".json")).forEach(file -> {
+                        String filename = file.getFileName().toString();
+                        try {
+                            UUID uuid = UUID.fromString(filename.substring(0, filename.length() - 5));
+                            if (!onlineIds.contains(uuid)) Files.deleteIfExists(file);
+                        } catch (Exception ex) { getLogger().warning("Não foi possível limpar estatísticas " + filename + ": " + ex.getMessage()); }
+                    });
+                } catch (Exception ex) { getLogger().warning("Falha ao limpar estatísticas de " + world.getName() + ": " + ex.getMessage()); }
+            }
         }
         for (String npc : List.of("topkills", "topmoney", "lojista")) removeManagedNpc(npc);
         getConfig().set("managed-npcs", null);
