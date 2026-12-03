@@ -401,6 +401,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        ResourcePackInstaller.install(this);
         if (!getConfig().contains("shop.daily-sell-limit")) {
             getConfig().set("shop.daily-sell-limit", 25000.0);
             saveConfig();
