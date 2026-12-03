@@ -3461,8 +3461,17 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             online.getInventory().setArmorContents(new ItemStack[4]);
             online.getInventory().setItemInOffHand(null);
             online.getEnderChest().clear();
-            online.setStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE, 0);
-            online.setStatistic(org.bukkit.Statistic.DEATHS, 0);
+            for (org.bukkit.Statistic statistic : org.bukkit.Statistic.values()) {
+                try { online.setStatistic(statistic, 0); } catch (IllegalArgumentException ignored) { }
+            }
+            java.util.Iterator<org.bukkit.advancement.Advancement> advancementsIterator = Bukkit.advancementIterator();
+            while (advancementsIterator.hasNext()) {
+                org.bukkit.advancement.AdvancementProgress progress = online.getAdvancementProgress(advancementsIterator.next());
+                for (String criterion : new ArrayList<>(progress.getAwardedCriteria())) progress.revokeCriteria(criterion);
+            }
+            online.setLevel(0);
+            online.setExp(0.0f);
+            online.setTotalExperience(0);
             String base = "players." + uuid;
             getConfig().set(base + ".name", online.getName());
             getConfig().set(base + ".money", 100.0);
