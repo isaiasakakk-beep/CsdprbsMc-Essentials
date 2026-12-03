@@ -684,6 +684,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler
     public void death(PlayerDeathEvent event) {
         Player victim = event.getEntity();
+        org.bukkit.scheduler.BukkitTask pendingBack = pendingBackTasks.remove(victim.getUniqueId());
+        if (pendingBack != null) pendingBack.cancel();
         Player killer = victim.getKiller();
 
         if (killer != null && !killer.equals(victim)) {
@@ -818,10 +820,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockCombatTeleports(PlayerTeleportEvent event) {
         if (!inCombat(event.getPlayer())) return;
-        PlayerTeleportEvent.TeleportCause cause = event.getCause();
-        if (cause == PlayerTeleportEvent.TeleportCause.PLUGIN || cause == PlayerTeleportEvent.TeleportCause.COMMAND || cause == PlayerTeleportEvent.TeleportCause.ENDER_PEARL || cause == PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT || cause == PlayerTeleportEvent.TeleportCause.SPECTATE) {
-            event.setCancelled(true); msg(event.getPlayer(), "§cVocê não pode fugir por teleporte enquanto estiver em combate!");
-        }
+        event.setCancelled(true);
+        msg(event.getPlayer(), "§cVocê não pode fugir por teleporte enquanto estiver em combate!");
     }
 
     private String playerTag(Player player) {
