@@ -3418,6 +3418,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void resetPlayerData(CommandSender sender) {
         for (String key : List.of("players", "warps", "clans", "clan-invites", "clan-applications", "auction", "bounties", "contracts", "missions", "death-back")) getConfig().set(key, null);
         killStreaks.clear();
+        backUsedOnce.clear();
+        for (org.bukkit.scheduler.BukkitTask task : pendingBackTasks.values()) task.cancel();
+        pendingBackTasks.clear();
         for (Player online : Bukkit.getOnlinePlayers()) {
             String base = "players." + online.getUniqueId();
             getConfig().set(base + ".name", online.getName());
