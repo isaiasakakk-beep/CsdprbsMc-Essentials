@@ -26,6 +26,10 @@ commands:
   contratos:
   topmoney:
   topkills:
+  givegemas:
+    description: Dá gemas a um jogador (somente operador)
+    usage: /givegemas <jogador> <quantidade>
+    permission: csdprbsmc.givegemas
   setmoney:
   tagadmin:
   reputacao:
@@ -36,4 +40,8 @@ commands:
 
 permissions:
   csdprbsmc.admin:
+    default: op
+
+  csdprbsmc.givegemas:
+    description: Permite administrar gemas
     default: op
