@@ -30,7 +30,7 @@ public final class ResourcePackInstaller {
             byte[] prestige = createPrestigeTexture();
 
             Map<String, byte[]> javaFiles = new LinkedHashMap<>();
-            javaFiles.put("pack.mcmeta", bytes("{\"pack\":{\"pack_format\":46,\"description\":\"CSDPRBS MC - Recursos visuais\"}}"));
+            javaFiles.put("pack.mcmeta", bytes("{\"pack\":{\"description\":\"CSDPRBS MC - Recursos visuais\",\"min_format\":[97,1],\"max_format\":97}}"));
             javaFiles.put("assets/csdprbsmc/items/gem.json", bytes("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"csdprbsmc:item/gem\"}}"));
             javaFiles.put("assets/csdprbsmc/models/item/gem.json", bytes("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"csdprbsmc:item/gem\"}}"));
             javaFiles.put("assets/csdprbsmc/textures/item/gem.png", gem);
@@ -97,8 +97,8 @@ public final class ResourcePackInstaller {
                     "CSDPRBS MC - PACOTES DE RECURSOS\n\n" +
                     "Java: hospede CSDPRBS-Java-ResourcePack.zip em uma URL HTTPS pública e configure server.properties: " +
                     "resource-pack=<URL_HTTPS> e resource-pack-sha1=<SHA1_DO_ZIP>. Reinicie o servidor.\n\n" +
-                    "Bedrock: CSDPRBS-Bedrock.mcpack é gerado nesta pasta. Se Geyser estiver instalado em plugins/Geyser, " +
-                    "o arquivo é copiado automaticamente para plugins/Geyser/packs. Reinicie o Geyser/servidor.\n\n" +
+                    "Bedrock: CSDPRBS-Bedrock.mcpack é gerado nesta pasta. O plugin copia o pacote para Geyser/packs e o mapeamento v2 para Geyser/custom_mappings. " +
+                    "Em Geyser/config.yml, mantenha gameplay.enable-custom-content: true. Reinicie o Geyser/servidor.\n\n" +
                     "Observação: a textura Bedrock é fornecida como pacote-base; a associação de itens personalizados " +
                     "depende da versão/configuração de custom items do Geyser.\n",
                     StandardCharsets.UTF_8);
