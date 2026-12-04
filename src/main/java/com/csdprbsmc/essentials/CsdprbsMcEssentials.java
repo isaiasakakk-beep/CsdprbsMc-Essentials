@@ -423,7 +423,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         });
 
         String[] commands = {
-                "ess", "tpa", "tpahere", "tpaccept", "tpdeny", "procurados", "contratos", "tesouro",
+                "ess", "tpa", "tpahere", "tpaccept", "tpdeny", "procurados", "contratos", "tesouro", "givegemas",
                 "sethome", "home", "delhome",
                 "setwarp", "warp", "delwarp",
                 "clan", "bal", "pay", "shop",
@@ -979,8 +979,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             int prestige = prestigeRanks.getOrDefault(id(target), -1);
             Component suffix = LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + " §7| ");
             if (prestige > 0) {
-                suffix = suffix.append(Component.text(prestigeGlyph(prestige))
-                        .font(net.kyori.adventure.key.Key.key("csdprbsmc:prestige")));
+                suffix = suffix.append(LegacyComponentSerializer.legacySection().deserialize(prestigeText(prestige)));
             } else {
                 suffix = suffix.append(LegacyComponentSerializer.legacySection()
                         .deserialize("§a" + compactMoney(money(target))));
@@ -2946,6 +2945,43 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             case "topmoney" -> showTop(p, "money");
 
             case "topkills" -> showTop(p, "kills");
+
+            case "givegemas" -> {
+                if (p == null || !p.isOp()) {
+                    sender.sendMessage("§cSomente operadores podem usar este comando no chat.");
+                    return true;
+                }
+                if (args.length != 2) {
+                    sender.sendMessage("§eUse: /givegemas <jogador> <quantidade>");
+                    return true;
+                }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
+                if (!target.hasPlayedBefore() && !target.isOnline()) {
+                    sender.sendMessage("§cEsse jogador ainda não entrou no servidor.");
+                    return true;
+                }
+                try {
+                    double amount = Double.parseDouble(args[1].replace(",", "."));
+                    if (!Double.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000.0) {
+                        sender.sendMessage("§cQuantidade inválida. Informe um valor maior que zero.");
+                        return true;
+                    }
+                    String targetId = target.getUniqueId().toString();
+                    double current = getConfig().getDouble("players." + targetId + ".gems", 0.0);
+                    getConfig().set("players." + targetId + ".gems", current + amount);
+                    getConfig().set("players." + targetId + ".name", target.getName() == null ? args[0] : target.getName());
+                    saveConfig();
+                    Player onlineTarget = target.getPlayer();
+                    if (onlineTarget != null) {
+                        msg(onlineTarget, "§bVocê recebeu +" + amount + " gemas de um administrador.");
+                        refreshPlayerTags();
+                        refreshSidebarAll();
+                    }
+                    sender.sendMessage("§aVocê deu " + amount + " gemas para " + (target.getName() == null ? args[0] : target.getName()) + ".");
+                } catch (NumberFormatException ex) {
+                    sender.sendMessage("§cQuantidade inválida.");
+                }
+            }
 
             case "setmoney" -> {
                 if (!sender.hasPermission("csdprbsmc.admin")) {
