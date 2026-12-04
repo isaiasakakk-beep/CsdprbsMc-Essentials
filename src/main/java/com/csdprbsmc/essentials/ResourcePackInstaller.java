@@ -43,6 +43,7 @@ public final class ResourcePackInstaller {
             bedrockFiles.put("manifest.json", bytes("{\"format_version\":2,\"header\":{\"name\":\"CSDPRBS MC Resources\",\"description\":\"Texturas CSDPRBS MC\",\"uuid\":\"c2f53d5e-2f8e-4e93-9f5d-5c7f7a8c9b11\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"2e3b3a19-1e56-4d6e-90d2-4f9b7c0e5a21\",\"version\":[1,0,0]}]}"));
             bedrockFiles.put("textures/item_texture.json", bytes("{\"resource_pack_name\":\"CSDPRBS MC Resources\",\"texture_name\":\"atlas.items\",\"texture_data\":{\"csdprbsmc_gem\":{\"textures\":[\"textures/items/gem\"]}}}"));
             bedrockFiles.put("textures/items/gem.png", gem);
+            bedrockFiles.put("pack_icon.png", gem);
             Path bedrockPack = root.resolve("CSDPRBS-Bedrock.mcpack");
             zip(bedrockPack, bedrockFiles);
 
