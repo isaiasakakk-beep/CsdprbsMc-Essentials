@@ -1081,6 +1081,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             Bukkit.getScheduler().runTask(this, () -> {
                 if (!pendingAdminEventName.remove(source.getUniqueId())) return;
                 if (!source.isOp() && !source.hasPermission("csdprbsmc.admin")) return;
+                if (eventName.equalsIgnoreCase("cancelar")) {
+                    msg(source, "§7Criação do evento cancelada.");
+                    openAdminEventsMenu(source);
+                    return;
+                }
                 if (eventName.isBlank() || eventName.length() > 32) {
                     msg(source, "§cNome inválido. Use de 1 a 32 caracteres.");
                     openAdminEventsMenu(source);
