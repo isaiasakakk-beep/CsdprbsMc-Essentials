@@ -1,14 +1,14 @@
 name: CsdprbsMcEssentials
-version: 1.2.0
+version: 2.0.2
 main: com.csdprbsmc.essentials.CsdprbsMcEssentials
 api-version: '26.3'
 author: CsdprbsMc
 description: Essentials para servidores semi-anarquia
-softdepend: [floodgate]
 
 commands:
   ess:
   tpa:
+  tpahere:
   tpaccept:
   tpdeny:
   sethome:
@@ -21,10 +21,27 @@ commands:
   bal:
   pay:
   shop:
+  missions:
+  procurados:
+  contratos:
   topmoney:
   topkills:
+  givegemas:
+    description: Dá gemas a um jogador (somente operador)
+    usage: /givegemas <jogador> <quantidade>
+    permission: csdprbsmc.givegemas
   setmoney:
+  tagadmin:
+  reputacao:
+  bank:
+  trade:
+  auction:
+  shopadmin:
 
 permissions:
   csdprbsmc.admin:
+    default: op
+
+  csdprbsmc.givegemas:
+    description: Permite administrar gemas
     default: op
