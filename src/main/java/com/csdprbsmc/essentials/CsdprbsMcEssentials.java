@@ -52,6 +52,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, String> selectedClanMember = new HashMap<>();
     private final Map<UUID, String> pendingClanColorPart = new HashMap<>();
     private final Set<UUID> pendingClanRename = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> pendingAdminEventName = ConcurrentHashMap.newKeySet();
     private static final String SELL_SELECT = "§8§lSELECIONE O ITEM PARA VENDER";
     private static final String SELL_CONFIRM = "§8§lCONFIRMAR VENDA";
     private static final String SELL_QUANTITY = "§8§lESCOLHA A QUANTIDADE";
@@ -1074,6 +1075,26 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler
     public void formatChat(AsyncChatEvent event) {
         Player source = event.getPlayer();
+        if (pendingAdminEventName.contains(source.getUniqueId())) {
+            event.setCancelled(true);
+            String eventName = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (!pendingAdminEventName.remove(source.getUniqueId())) return;
+                if (!source.isOp() && !source.hasPermission("csdprbsmc.admin")) return;
+                if (eventName.isBlank() || eventName.length() > 32) {
+                    msg(source, "§cNome inválido. Use de 1 a 32 caracteres.");
+                    openAdminEventsMenu(source);
+                    return;
+                }
+                getConfig().set("admin-event.name", eventName);
+                getConfig().set("admin-event.active", false);
+                getConfig().set("admin-event.mode", "CUSTOM");
+                saveConfig();
+                msg(source, "§aEvento §f" + eventName + " §acriado. Abra Configurar eventos para iniciar e ajustar.");
+                openAdminEventsMenu(source);
+            });
+            return;
+        }
         if (pendingClanRename.contains(source.getUniqueId())) {
             event.setCancelled(true);
             String newName = PlainTextComponentSerializer.plainText().serialize(event.message()).trim().toLowerCase(Locale.ROOT);
