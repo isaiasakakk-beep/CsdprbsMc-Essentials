@@ -8,46 +8,57 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Creates the companion Java and Bedrock resource-pack files from assets
- * shipped with the plugin. Java still needs an HTTPS pack URL configured
- * in server.properties; Bedrock packs are copied to Geyser's packs folder.
+ * Generates the Java and Bedrock resource packs and installs the Bedrock
+ * pack/mapping into common Geyser plugin config locations.
  */
 public final class ResourcePackInstaller {
     private ResourcePackInstaller() {}
 
     public static void install(JavaPlugin plugin) {
         try {
-            Path root = plugin.getDataFolder().toPath().resolve("resourcepacks");
+            Path dataFolder = plugin.getDataFolder().toPath();
+            Path root = dataFolder.resolve("resourcepacks");
             Files.createDirectories(root);
+
             byte[] gem = createGemTexture();
             byte[] prestige = createPrestigeTexture();
 
             Map<String, byte[]> javaFiles = new LinkedHashMap<>();
-            javaFiles.put("pack.mcmeta", bytes("{\"pack\":{\"description\":\"CSDPRBS MC - Recursos visuais\",\"min_format\":[97,1],\"max_format\":97}}"));
-            javaFiles.put("assets/csdprbsmc/items/gem.json", bytes("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"csdprbsmc:item/gem\"}}"));
-            javaFiles.put("assets/csdprbsmc/models/item/gem.json", bytes("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"csdprbsmc:item/gem\"}}"));
+            javaFiles.put("pack.mcmeta", bytes(
+                    "{\"pack\":{\"description\":\"CSDPRBS MC - Recursos visuais\",\"min_format\":[97,1],\"max_format\":97}}"));
+            javaFiles.put("assets/csdprbsmc/items/gem.json", bytes(
+                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"csdprbsmc:item/gem\"}}"));
+            javaFiles.put("assets/csdprbsmc/models/item/gem.json", bytes(
+                    "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"csdprbsmc:item/gem\"}}"));
             javaFiles.put("assets/csdprbsmc/textures/item/gem.png", gem);
-            javaFiles.put("assets/csdprbsmc/font/default.json", bytes("{\"providers\":[{\"type\":\"bitmap\",\"file\":\"csdprbsmc:font/prestige.png\",\"ascent\":10,\"height\":12,\"chars\":[\"\\uE001\\uE002\\uE003\"]}]}"));
+            javaFiles.put("assets/csdprbsmc/font/default.json", bytes(
+                    "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"csdprbsmc:font/prestige.png\",\"ascent\":10,\"height\":12,\"chars\":[\"\\uE001\\uE002\\uE003\"]}]}"));
             javaFiles.put("assets/csdprbsmc/textures/font/prestige.png", prestige);
+
             Path javaZip = root.resolve("CSDPRBS-Java-ResourcePack.zip");
             zip(javaZip, javaFiles);
+            String sha1 = sha1(javaZip);
+            Files.writeString(root.resolve("CSDPRBS-Java-ResourcePack.sha1"), sha1 + System.lineSeparator(), StandardCharsets.UTF_8);
 
             Map<String, byte[]> bedrockFiles = new LinkedHashMap<>();
-            bedrockFiles.put("manifest.json", bytes("{\"format_version\":2,\"header\":{\"name\":\"CSDPRBS MC Resources\",\"description\":\"Texturas CSDPRBS MC\",\"uuid\":\"c2f53d5e-2f8e-4e93-9f5d-5c7f7a8c9b11\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"2e3b3a19-1e56-4d6e-90d2-4f9b7c0e5a21\",\"version\":[1,0,0]}]}"));
-            bedrockFiles.put("textures/item_texture.json", bytes("{\"resource_pack_name\":\"CSDPRBS MC Resources\",\"texture_name\":\"atlas.items\",\"texture_data\":{\"csdprbsmc_gem\":{\"textures\":[\"textures/items/gem\"]}}}"));
+            bedrockFiles.put("manifest.json", bytes(
+                    "{\"format_version\":2,\"header\":{\"name\":\"CSDPRBS MC Resources\",\"description\":\"Texturas CSDPRBS MC\",\"uuid\":\"c2f53d5e-2f8e-4e93-9f5d-5c7f7a8c9b11\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"2e3b3a19-1e56-4d6e-90d2-4f9b7c0e5a21\",\"version\":[1,0,0]}]}"));
+            bedrockFiles.put("textures/item_texture.json", bytes(
+                    "{\"resource_pack_name\":\"CSDPRBS MC Resources\",\"texture_name\":\"atlas.items\",\"texture_data\":{\"csdprbsmc_gem\":{\"textures\":[\"textures/items/gem\"]}}}"));
             bedrockFiles.put("textures/items/gem.png", gem);
             bedrockFiles.put("pack_icon.png", gem);
+
             Path bedrockPack = root.resolve("CSDPRBS-Bedrock.mcpack");
             zip(bedrockPack, bedrockFiles);
 
-            // Geyser custom-items v2: the mapping and Bedrock pack must both be installed.
             String mapping = """
                     {
                       "format_version": 2,
@@ -70,45 +81,96 @@ public final class ResourcePackInstaller {
             Path mappingFile = root.resolve("CSDPRBS-Geyser-Mapping-v2.json");
             Files.writeString(mappingFile, mapping, StandardCharsets.UTF_8);
 
-            Path pluginsDirectory = plugin.getDataFolder().toPath().getParent();
-            boolean installedIntoGeyser = false;
-            if (Files.isDirectory(pluginsDirectory)) {
-                try (DirectoryStream<Path> directories = Files.newDirectoryStream(pluginsDirectory)) {
-                    for (Path directory : directories) {
-                        String folder = directory.getFileName().toString();
-                        if (!Files.isDirectory(directory) ||
-                                !(folder.equalsIgnoreCase("Geyser") || folder.startsWith("Geyser-"))) continue;
-                        Path geyserPacks = directory.resolve("packs");
-                        Path customMappings = directory.resolve("custom_mappings");
-                        Files.createDirectories(geyserPacks);
-                        Files.createDirectories(customMappings);
-                        Files.copy(bedrockPack, geyserPacks.resolve(bedrockPack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                        Files.copy(mappingFile, customMappings.resolve("csdprbsmc-items-v2.json"), StandardCopyOption.REPLACE_EXISTING);
-                        plugin.getLogger().info("Pacote Bedrock e mapeamento v2 instalados em " + folder + ".");
-                        installedIntoGeyser = true;
-                    }
-                }
-            }
-            if (!installedIntoGeyser) {
-                plugin.getLogger().warning("Pasta do Geyser não encontrada. Copie CSDPRBS-Bedrock.mcpack para Geyser/packs e CSDPRBS-Geyser-Mapping-v2.json para Geyser/custom_mappings.");
-            }
+            int installed = installIntoGeyser(plugin, dataFolder, bedrockPack, mappingFile);
 
-            Files.writeString(root.resolve("LEIA-ME.txt"),
-                    "CSDPRBS MC - PACOTES DE RECURSOS\n\n" +
-                    "Java: hospede CSDPRBS-Java-ResourcePack.zip em uma URL HTTPS pública e configure server.properties: " +
-                    "resource-pack=<URL_HTTPS> e resource-pack-sha1=<SHA1_DO_ZIP>. Reinicie o servidor.\n\n" +
-                    "Bedrock: CSDPRBS-Bedrock.mcpack é gerado nesta pasta. O plugin copia o pacote para Geyser/packs e o mapeamento v2 para Geyser/custom_mappings. " +
-                    "Em Geyser/config.yml, mantenha gameplay.enable-custom-content: true. Reinicie o Geyser/servidor.\n\n" +
-                    "Observação: a textura Bedrock é fornecida como pacote-base; a associação de itens personalizados " +
-                    "depende da versão/configuração de custom items do Geyser.\n",
-                    StandardCharsets.UTF_8);
-            plugin.getLogger().info("Pacotes de recursos Java e Bedrock gerados em " + root);
+            String readme = """
+                    CSDPRBS MC - PACOTES DE RECURSOS
+
+                    JAVA (instalação no servidor):
+                    Arquivo: CSDPRBS-Java-ResourcePack.zip
+                    SHA1: %s
+                    Hospede o ZIP em uma URL HTTPS pública. Depois, no server.properties, configure:
+                    resource-pack=COLE_AQUI_A_URL_HTTPS_DO_ZIP
+                    resource-pack-sha1=%s
+                    Reinicie o servidor. O plugin gera o ZIP e o SHA1, mas não consegue criar sozinho uma URL HTTPS pública.
+
+                    BEDROCK (Geyser):
+                    O plugin instalou os arquivos em %d diretório(s) Geyser detectado(s).
+                    O .mcpack e o mapeamento v2 também ficam nesta pasta para instalação manual.
+                    Confirme em Geyser config.yml: gameplay.enable-custom-content: true
+                    Reinicie o Geyser/servidor após alterar a configuração.
+
+                    IMPORTANTE:
+                    O item usa o modelo Java csdprbsmc:gem e o identificador Bedrock csdprbsmc:gem.
+                    O pacote Bedrock e o mapeamento precisam estar juntos no Geyser.
+                    Os símbolos de fonte Java são exclusivos do Java; eles não são enviados como ícones de nametag no Bedrock.
+                    """.formatted(sha1, sha1, installed);
+            Files.writeString(root.resolve("LEIA-ME.txt"), readme, StandardCharsets.UTF_8);
+
+            plugin.getLogger().info("Pacotes Java e Bedrock gerados em " + root);
+            plugin.getLogger().info("SHA1 do pacote Java: " + sha1);
+            if (installed == 0) {
+                plugin.getLogger().warning("Nenhuma pasta Geyser foi detectada. Use os arquivos de resourcepacks manualmente nas pastas packs e custom_mappings do Geyser.");
+            } else {
+                plugin.getLogger().info("Pacote Bedrock e mapeamento instalados em " + installed + " diretório(s) Geyser.");
+            }
         } catch (Exception ex) {
             plugin.getLogger().severe("Não foi possível preparar os pacotes de recursos: " + ex.getMessage());
+            ex.printStackTrace();
         }
     }
 
-    private static byte[] bytes(String value) { return value.getBytes(StandardCharsets.UTF_8); }
+    private static int installIntoGeyser(JavaPlugin plugin, Path dataFolder, Path bedrockPack, Path mappingFile) throws IOException {
+        Path pluginsDirectory = dataFolder.getParent();
+        if (pluginsDirectory == null) return 0;
+        Path serverRoot = pluginsDirectory.getParent();
+        int installed = 0;
+
+        installed += installGeyserChildren(pluginsDirectory, bedrockPack, mappingFile, plugin);
+        if (serverRoot != null) {
+            Path configDirectory = serverRoot.resolve("config");
+            if (Files.isDirectory(configDirectory)) {
+                installed += installGeyserChildren(configDirectory, bedrockPack, mappingFile, plugin);
+            }
+        }
+        return installed;
+    }
+
+    private static int installGeyserChildren(Path parent, Path bedrockPack, Path mappingFile, JavaPlugin plugin) throws IOException {
+        if (!Files.isDirectory(parent)) return 0;
+        int installed = 0;
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(parent)) {
+            for (Path directory : entries) {
+                if (!Files.isDirectory(directory)) continue;
+                String folder = directory.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                if (!(folder.equals("geyser") || folder.startsWith("geyser-") || folder.equals("geyser-standalone"))) continue;
+
+                Path packs = directory.resolve("packs");
+                Path mappings = directory.resolve("custom_mappings");
+                Files.createDirectories(packs);
+                Files.createDirectories(mappings);
+                Files.copy(bedrockPack, packs.resolve(bedrockPack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(mappingFile, mappings.resolve("csdprbsmc-items-v2.json"), StandardCopyOption.REPLACE_EXISTING);
+                plugin.getLogger().info("Arquivos Bedrock instalados em " + directory);
+                installed++;
+            }
+        }
+        return installed;
+    }
+
+    private static String sha1(Path file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-1");
+        try (InputStream in = Files.newInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static byte[] bytes(String value) {
+        return value.getBytes(StandardCharsets.UTF_8);
+    }
 
     private static void zip(Path target, Map<String, byte[]> files) throws IOException {
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(target))) {
