@@ -1536,7 +1536,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler
     public void menuDrag(InventoryDragEvent event) {
         String title = event.getView().getTitle();
-        if (plain(title).equals("PAINEL ADMIN") || plain(title).equals("BANIR JOGADOR") || plain(title).equals("ADMIN EVENTOS") || plain(title).equals("CONFIRMAR RESET")
+        if (plain(title).equals("PAINEL ADMIN") || plain(title).equals("BANIR JOGADOR") || plain(title).equals("ADMIN EVENTOS") || plain(title).equals("MODELOS DE EVENTO") || plain(title).equals("CONFIRMAR RESET")
                 || plain(title).equals("JOGADORES BANIDOS") || plain(title).equals("GERENCIAR INVENTÁRIOS")
                 || plain(title).equals("AÇÕES DE INVENTÁRIO") || plain(title).equals("OTIMIZADOR DO SERVIDOR")
                 || title.equals(MENU) || title.equals(TAG_ADMIN_MENU) || title.equals(TAG_EDIT_MENU) || title.equals(TRADE_TARGET_MENU) || title.equals(TRADE_REQUEST_MENU) || title.equals(BANK_MENU) || title.equals(PROFILE_MENU) || title.equals(RANKINGS_MENU) || title.equals(PAY_TARGET_MENU) || title.equals(PAY_AMOUNT_MENU) || title.equals(AUCTION_ITEM_MENU) || title.equals(AUCTION_PRICE_MENU) || title.equals(TRADE_MENU) || title.equals(AUCTION_MENU) || title.equals(SHOP_SEARCH_MENU) || title.equals(SHOP) || title.equals(CLANS) || title.equals(CLAN_INVITE_MENU) || title.equals(CLAN_BROWSER_MENU) || title.equals(CLAN_REQUESTS_MENU) || title.equals(CLAN_INVITES_MENU) || title.equals(CLAN_MANAGE_MENU) || title.equals(CLAN_MEMBER_ACTION_MENU) || title.equals(CLAN_DISSOLVE_MENU) || title.equals(CLAN_INFO_MENU) || title.equals(BOUNTY_MENU) || title.equals(BOUNTY_TARGET_MENU) || title.equals(BOUNTY_AMOUNT_MENU) || title.equals(CONTRACT_MENU) || title.equals(TREASURE_MENU) || title.equals(SELL_SELECT) || title.equals(SELL_CONFIRM) || title.equals(SELL_QUANTITY) || title.equals(CLAN_COLORS) || title.equals(MISSIONS) || title.equals(WEEKLY_MISSIONS) || title.equals(WEEKLY_MONEY_MISSIONS) || title.equals(SPECIFIC_MISSIONS)
@@ -3718,7 +3718,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String title = plain(event.getView().getTitle());
         if (title.equals("PAINEL ADMIN") || title.equals("ZERAR DADOS DE JOGADOR")
                 || title.equals("ZERAR KILLS / DINHEIRO") || title.equals("BANIR JOGADOR")
-                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS")
+                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS") || title.equals("MODELOS DE EVENTO")
                 || title.equals("JOGADORES BANIDOS") || title.equals("GERENCIAR INVENTÁRIOS")
                 || title.equals("AÇÕES DE INVENTÁRIO") || title.equals("OTIMIZADOR DO SERVIDOR")) {
             if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) {
@@ -3836,14 +3836,37 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             event.setCancelled(true);
             if (event.getSlot() == 11) { resetPlayerData(p); p.closeInventory(); }
             else if (event.getSlot() == 15) { p.closeInventory(); msg(p, "Reset cancelado."); }
+        } else if (title.equals("MODELOS DE EVENTO")) {
+            event.setCancelled(true);
+            String[] presets = {"RAID", "PVP", "CAÇA AO TESOURO", "TORNEIO"};
+            if (event.getSlot() >= 10 && event.getSlot() <= 13) {
+                String selected = presets[event.getSlot() - 10];
+                getConfig().set("admin-event.name", selected);
+                getConfig().set("admin-event.mode", selected);
+                getConfig().set("admin-event.active", false);
+                saveConfig();
+                msg(p, "§aModelo §f" + selected + " §aselecionado. Use INICIAR EVENTO para anunciar.");
+                openAdminEventsMenu(p);
+            } else if (event.getSlot() == 22) openAdminEventsMenu(p);
         } else if (title.equals("ADMIN EVENTOS")) {
             event.setCancelled(true);
             if (event.getSlot() == 22) { p.closeInventory(); return; }
-            if (event.getSlot() == 11) {
-                getConfig().set("admin-event.active", true);
-                getConfig().set("admin-event.name", "RAID");
-                saveConfig();
-                Bukkit.broadcastMessage("§c§l@RAID@ §eUm evento RAID começou!");
+            if (event.getSlot() == 10) {
+                pendingAdminEventName.add(p.getUniqueId());
+                p.closeInventory();
+                msg(p, "§eDigite no chat o nome do evento personalizado (máximo 32 caracteres).");
+                msg(p, "§7Digite §ccancelar §7para desistir.");
+            } else if (event.getSlot() == 12) {
+                Inventory presets = Bukkit.createInventory(null, 27, "MODELOS DE EVENTO");
+                presets.setItem(10, button(Material.TNT, "§c§lRAID"));
+                presets.setItem(11, button(Material.IRON_SWORD, "§6§lPVP"));
+                presets.setItem(12, button(Material.CHEST, "§e§lCAÇA AO TESOURO"));
+                presets.setItem(13, button(Material.GOLD_INGOT, "§b§lTORNEIO"));
+                presets.setItem(22, button(Material.BARRIER, BACK_BUTTON));
+                p.openInventory(presets);
+            } else if (event.getSlot() == 14) {
+                String activeName = getConfig().getString("admin-event.name", "Evento personalizado");
+                startAdminEventCountdown(activeName);
                 p.closeInventory();
             } else if (event.getSlot() == 15) {
                 String active = getConfig().getString("admin-event.name", "evento");
@@ -3970,11 +3993,33 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openAdminEventsMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, "ADMIN EVENTOS");
-        inv.setItem(11, button(Material.TNT, "§c§lINICIAR RAID"));
-        inv.setItem(15, button(Material.BARRIER, "§e§lENCERRAR EVENTO"));
+        inv.setItem(10, button(Material.WRITABLE_BOOK, "§a§lCRIAR EVENTO PERSONALIZADO"));
+        inv.setItem(12, button(Material.FIREWORK_ROCKET, "§e§lESCOLHER MODELO PRONTO"));
+        inv.setItem(14, button(Material.LIME_DYE, "§a§lINICIAR EVENTO"));
+        inv.setItem(15, button(Material.BARRIER, "§c§lENCERRAR EVENTO"));
         inv.setItem(17, button(Material.PAPER, "§b§lANUNCIAR EVENTO ATIVO"));
         inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
         p.openInventory(inv);
+    }
+
+    private void startAdminEventCountdown(String eventName) {
+        if (getConfig().getBoolean("admin-event.active", false)) {
+            Bukkit.broadcastMessage("§c§l[EVENTO] §fJá existe um evento ativo.");
+            return;
+        }
+        Bukkit.broadcastMessage("§6§l✦ CSDPRBS MC ✦ §e§lATENÇÃO! §fUm evento vai começar: §e§l" + eventName);
+        for (int seconds = 10; seconds >= 1; seconds--) {
+            final int count = seconds;
+            Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.broadcastMessage(
+                    "§6§l[EVENTO] §e§l" + eventName + " §fcomeça em §c§l" + count + " §fsegundos!"),
+                    (10L - seconds) * 20L);
+        }
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            getConfig().set("admin-event.active", true);
+            getConfig().set("admin-event.started-at", System.currentTimeMillis());
+            saveConfig();
+            Bukkit.broadcastMessage("§c§l✦ EVENTO INICIADO: " + eventName + " ✦");
+        }, 200L);
     }
 
     private void openTreasureMenu(Player p) {
