@@ -707,35 +707,17 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
             getConfig().set(path, getConfig().getInt(path) + 1);
             saveConfig();
-            int streak = getConfig().getInt("players." + id(killer) + ".killStreak", 0) + 1;
-            killStreaks.put(killer.getUniqueId(), streak);
-            getConfig().set("players." + id(killer) + ".killStreak", streak);
-            double reward = 100.0 + Math.max(0, streak - 1) * 25.0;
+            double reward = 100.0;
             addMoney(killer, reward);
             refreshPlayerTags();
-            msg(killer, "Você ganhou §a$" + String.format(Locale.US, "%.0f", reward) + " §fpor uma kill!");
-            killer.sendTitle("§c§lCOMBO x" + streak, "§fSequência de eliminações", 0, 25, 8);
-            killer.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§c§lCOMBO §f×" + streak));
-            for (int milestone : new int[]{10, 20, 35, 50, 75, 100}) if (streak == milestone) Bukkit.broadcastMessage("§c§l[SEQUÊNCIA] §e" + killer.getName() + " alcançou " + milestone + " kills consecutivas!");
+            msg(killer, "Você ganhou §a$100 §fpor uma kill!");
             addReputation(killer, 1); addReputation(victim, -1);
-            int lost = killStreaks.getOrDefault(victim.getUniqueId(), 0);
-            if (lost > 0) Bukkit.broadcastMessage("§c" + killer.getName() + " derrotou " + victim.getName() + " e encerrou sua sequência de " + lost + " kills!");
-            killStreaks.put(victim.getUniqueId(), 0);
-            getConfig().set("players." + id(victim) + ".killStreak", 0);
-            saveConfig();
             // A vítima morreu, mas o vencedor continua em combate até o cronômetro zerar.
             combatUntil.remove(victim.getUniqueId());
             combatOpponent.remove(victim.getUniqueId());
             combatOpponent.remove(killer.getUniqueId());
         }
 
-        if (killer == null || killer.equals(victim)) {
-            int lost = getConfig().getInt("players." + id(victim) + ".killStreak", 0);
-            if (lost > 0) Bukkit.broadcastMessage("§c" + victim.getName() + " perdeu sua sequência de " + lost + " kills ao morrer.");
-            killStreaks.put(victim.getUniqueId(), 0);
-            getConfig().set("players." + id(victim) + ".killStreak", 0);
-            saveConfig();
-        }
         combatUntil.remove(victim.getUniqueId());
         combatOpponent.remove(victim.getUniqueId());
         // Não remove o CombatLog do assassino: a contagem dele termina pelo timer.
