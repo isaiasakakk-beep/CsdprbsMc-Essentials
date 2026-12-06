@@ -406,6 +406,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     public void onEnable() {
         saveDefaultConfig();
         ResourcePackInstaller.install(this);
+        Bukkit.getScheduler().runTaskLater(this, () -> ResourcePackInstaller.install(this), 40L);
         if (!getConfig().contains("shop.daily-sell-limit")) {
             getConfig().set("shop.daily-sell-limit", 25000.0);
             saveConfig();
