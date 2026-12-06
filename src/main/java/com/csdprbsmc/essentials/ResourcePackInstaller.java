@@ -1,6 +1,7 @@
 package com.csdprbsmc.essentials;
 
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -122,15 +123,17 @@ public final class ResourcePackInstaller {
 
     private static int installIntoGeyser(JavaPlugin plugin, Path dataFolder, Path bedrockPack, Path mappingFile) throws IOException {
         Path pluginsDirectory = dataFolder.getParent();
-        if (pluginsDirectory == null) return 0;
-        Path serverRoot = pluginsDirectory.getParent();
+        Path serverRoot = pluginsDirectory == null ? null : pluginsDirectory.getParent();
         int installed = 0;
-
-        installed += installGeyserChildren(pluginsDirectory, bedrockPack, mappingFile, plugin);
+        if (pluginsDirectory != null) installed += installGeyserChildren(pluginsDirectory, bedrockPack, mappingFile, plugin);
         if (serverRoot != null) {
             Path configDirectory = serverRoot.resolve("config");
-            if (Files.isDirectory(configDirectory)) {
-                installed += installGeyserChildren(configDirectory, bedrockPack, mappingFile, plugin);
+            if (Files.isDirectory(configDirectory)) installed += installGeyserChildren(configDirectory, bedrockPack, mappingFile, plugin);
+            // Geyser Standalone keeps packs and mappings beside its jar.
+            if (Files.isRegularFile(serverRoot.resolve("Geyser-Standalone.jar")) ||
+                    (Files.isRegularFile(serverRoot.resolve("config.yml")) && Files.isDirectory(serverRoot.resolve("extensions")))) {
+                installGeyserFiles(serverRoot, bedrockPack, mappingFile, plugin);
+                installed++;
             }
         }
         return installed;
@@ -143,21 +146,32 @@ public final class ResourcePackInstaller {
             for (Path directory : entries) {
                 if (!Files.isDirectory(directory)) continue;
                 String folder = directory.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-                if (!(folder.equals("geyser") || folder.startsWith("geyser-") || folder.equals("geyser-standalone"))) continue;
-
-                Path packs = directory.resolve("packs");
-                Path mappings = directory.resolve("custom_mappings");
-                Files.createDirectories(packs);
-                Files.createDirectories(mappings);
-                Files.copy(bedrockPack, packs.resolve(bedrockPack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                Files.copy(mappingFile, mappings.resolve("csdprbsmc-items-v2.json"), StandardCopyOption.REPLACE_EXISTING);
-                plugin.getLogger().info("Arquivos Bedrock instalados em " + directory);
+                if (!(folder.equals("geyser") || folder.startsWith("geyser-"))) continue;
+                installGeyserFiles(directory, bedrockPack, mappingFile, plugin);
                 installed++;
             }
         }
         return installed;
     }
 
+    private static void installGeyserFiles(Path geyserDirectory, Path bedrockPack, Path mappingFile, JavaPlugin plugin) throws IOException {
+        Path packs = geyserDirectory.resolve("packs");
+        Path mappings = geyserDirectory.resolve("custom_mappings");
+        Files.createDirectories(packs);
+        Files.createDirectories(mappings);
+        Files.copy(bedrockPack, packs.resolve("CSDPRBS-Bedrock.mcpack"), StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(mappingFile, mappings.resolve("csdprbsmc-items-v2.json"), StandardCopyOption.REPLACE_EXISTING);
+        Path config = geyserDirectory.resolve("config.yml");
+        if (Files.isRegularFile(config)) {
+            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(config.toFile());
+            if (!yaml.getBoolean("gameplay.enable-custom-content", false)) {
+                yaml.set("gameplay.enable-custom-content", true);
+                yaml.save(config.toFile());
+                plugin.getLogger().info("Geyser: enable-custom-content ativado em " + config);
+            }
+        }
+        plugin.getLogger().info("Pacote Bedrock e mapeamento instalados em " + geyserDirectory);
+    }
     private static String sha1(Path file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-1");
         try (InputStream in = Files.newInputStream(file)) {
