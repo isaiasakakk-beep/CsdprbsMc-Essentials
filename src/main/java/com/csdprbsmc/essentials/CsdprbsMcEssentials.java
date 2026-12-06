@@ -21,8 +21,6 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
-import java.lang.reflect.Method;
 
 public final class CsdprbsMcEssentials extends JavaPlugin
         implements Listener, CommandExecutor {
@@ -34,8 +32,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, String> pendingClanInput = new ConcurrentHashMap<>();
 
     private NamespacedKey compassKey;
-    private Object bedrockMenus;
-    private String floodgatePrefix = ".";
 
     private static final String MENU = "§6§lCSDPRBSMC";
     private static final String SHOP = "§e§lLOJA";
@@ -139,7 +135,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         saveDefaultConfig();
 
         compassKey = new NamespacedKey(this, "main_compass");
-        initializeBedrockMenus();
 
         Bukkit.getPluginManager().registerEvents(this, this);
 
@@ -164,65 +159,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @Override
     public void onDisable() {
         saveConfig();
-    }
-
-    private void initializeBedrockMenus() {
-        org.bukkit.plugin.Plugin floodgate = Bukkit.getPluginManager().getPlugin("floodgate");
-        if (floodgate == null) {
-            for (org.bukkit.plugin.Plugin installed : Bukkit.getPluginManager().getPlugins()) {
-                if (installed.getName().equalsIgnoreCase("floodgate")) {
-                    floodgate = installed;
-                    break;
-                }
-            }
-        }
-        if (floodgate == null || !floodgate.isEnabled()) {
-            bedrockMenus = null;
-            getLogger().warning("Floodgate não está ativo. Jogadores Bedrock usarão o menu de inventário; instale/ative o Floodgate para abrir formulários.");
-            return;
-        }
-        try {
-            if (floodgate instanceof JavaPlugin floodgatePlugin) {
-                floodgatePrefix = floodgatePlugin.getConfig().getString("username-prefix", ".");
-            }
-            Class<?> type = Class.forName("com.csdprbsmc.essentials.BedrockMenus");
-            Object bridge = type.getConstructor().newInstance();
-            type.getMethod("isBedrock", Player.class);
-            type.getMethod("openSelection", Player.class, String.class, String.class, List.class, Consumer.class);
-            bedrockMenus = bridge;
-            getLogger().info("Integração de formulários Bedrock ativada via Floodgate.");
-        } catch (Throwable error) {
-            bedrockMenus = null;
-            getLogger().severe("Floodgate está ativo, mas a integração de formulários falhou: " + error.getClass().getName() + ": " + error.getMessage());
-        }
-    }
-
-    private Object invokeBedrock(String method, Class<?>[] types, Object... args) {
-        if (bedrockMenus == null) return null;
-        try {
-            Method target = bedrockMenus.getClass().getMethod(method, types);
-            return target.invoke(bedrockMenus, args);
-        } catch (Throwable error) {
-            getLogger().warning("Falha na integração Bedrock (" + method + "): " + error.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    private void handleBedrockChoice(Player p, int choice) {
-        switch (choice) {
-            case 0 -> openTpaMenu(p);
-            case 1 -> openHomeMenu(p);
-            case 2 -> openWarpMenu(p);
-            case 3 -> openClanMenu(p);
-            case 4 -> { showTop(p, "kills"); showTop(p, "money"); }
-            case 5 -> openShop(p);
-            default -> { }
-        }
-    }
-
-    private void openBedrockSelection(Player p, String title, String content, List<String> labels, Consumer<Integer> callback) {
-        invokeBedrock("openSelection", new Class<?>[]{Player.class, String.class, String.class, List.class, Consumer.class},
-                p, title, content, labels, callback);
     }
 
     private void msg(Player p, String text) {
@@ -379,15 +315,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         event.getDrops().removeIf(this::isCompass);
     }
 
-    private boolean isBedrock(Player p) {
-        Object result = invokeBedrock("isBedrock", new Class<?>[]{Player.class}, p);
-        if (result instanceof Boolean value && value) return true;
-        return floodgatePrefix != null && !floodgatePrefix.isEmpty()
-                && p.getName().startsWith(floodgatePrefix);
-    }
-
     private String memberTag() {
-        return "§e§lM§6§lE§e§lM§6§lB§e§lR§6§lO";
+        return "§e§l[MEMBRO]";
     }
 
     private String playerTag(Player player) {
