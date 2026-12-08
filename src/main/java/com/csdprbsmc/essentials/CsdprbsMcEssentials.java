@@ -1,6 +1,12 @@
 
 package com.csdprbsmc.essentials;
 
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
@@ -76,6 +82,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final String TREASURE_MENU = "§8§lTESOUROS";
     private Location activeTreasure;
     private final Map<UUID, Integer> killStreaks = new ConcurrentHashMap<>();
+
+    private record FormMenuSession(Inventory inventory, String title, int page, List<Integer> slots) {}
+    private final Map<UUID, FormMenuSession> formMenuSessions = new ConcurrentHashMap<>();
+    private final Map<Inventory, String> inventoryTitles = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private NamespacedKey compassKey;
     private NamespacedKey adminCompassKey;
@@ -164,7 +174,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openGemMissionMenu(Player p, boolean weekly) {
         ensureGemMissions(p, weekly);
         int count = weekly ? 3 : 5;
-        Inventory inv = Bukkit.createInventory(null, 36, weekly ? WEEKLY_MISSIONS : MISSIONS);
+        Inventory inv = createMenuInventory( 36, weekly ? WEEKLY_MISSIONS : MISSIONS);
         int[] slots = {10, 12, 14, 16, 22};
         for (int slot = 0; slot < count; slot++) {
             String path = gemMissionPath(p, weekly, slot);
@@ -182,7 +192,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (!weekly) inv.setItem(30, button(Material.CLOCK, "§e§lMISSÕES SEMANAIS"));
         inv.setItem(31, gemIcon("§bSaldo: " + gems(p) + " gemas"));
         inv.setItem(35, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
 
@@ -1079,6 +1089,169 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                         .append(message));
     }
 
+    private Inventory createMenuInventory(int size, String title) {
+        Inventory inventory = Bukkit.createInventory(null, size, title);
+        inventoryTitles.put(inventory, title);
+        return inventory;
+    }
+
+    private boolean isFormMenu(String title) {
+        String t = plain(title);
+        return !(t.equals(plain(SHOP)) || t.equals(plain(SHOP_MAIN_MENU)) ||
+                t.equals(plain(SHOP_CATEGORIES)) || t.equals(plain(SHOP_SPECIAL_MENU)) ||
+                t.equals(plain(SHOP_EXCLUSIVE_MENU)) || t.equals(plain(SHOP_SEARCH_MENU)) ||
+                t.startsWith(plain(SHOP_CATEGORY_PREFIX)) || t.equals(plain(SELL_SELECT)) ||
+                t.equals(plain(SELL_CONFIRM)) || t.equals(plain(SELL_QUANTITY)) ||
+                t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)));
+    }
+
+    private void openMenuInventory(Player player, Inventory inventory) {
+        String title = inventoryTitles.get(inventory);
+        if (title == null || !isFormMenu(title)) {
+            player.openInventory(inventory);
+            return;
+        }
+        FormMenuSession session = new FormMenuSession(inventory, title, 0, List.of());
+        formMenuSessions.put(player.getUniqueId(), session);
+        player.closeInventory();
+        showFormMenuPage(player, session, 0);
+    }
+
+    private void showFormMenuPage(Player player, FormMenuSession original, int page) {
+        List<Integer> available = new ArrayList<>();
+        for (int slot = 0; slot < original.inventory().getSize(); slot++) {
+            ItemStack item = original.inventory().getItem(slot);
+            if (item == null || item.getType().isAir() || !item.hasItemMeta()) continue;
+            if (!item.getItemMeta().hasDisplayName()) continue;
+            available.add(slot);
+        }
+        final int pageSize = 4;
+        int pages = Math.max(1, (int) Math.ceil(available.size() / (double) pageSize));
+        int safePage = Math.max(0, Math.min(page, pages - 1));
+        int from = safePage * pageSize;
+        List<Integer> visible = new ArrayList<>(available.subList(from, Math.min(from + pageSize, available.size())));
+        FormMenuSession session = new FormMenuSession(original.inventory(), original.title(), safePage, visible);
+        formMenuSessions.put(player.getUniqueId(), session);
+        if (isFloodgatePlayer(player)) {
+            if (showBedrockForm(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0)) return;
+        }
+        showJavaDialog(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0);
+    }
+
+    private boolean isFloodgatePlayer(Player player) {
+        try {
+            Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Object api = apiClass.getMethod("getInstance").invoke(null);
+            return (boolean) apiClass.getMethod("isFloodgatePlayer", UUID.class).invoke(api, player.getUniqueId());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean showBedrockForm(Player player, FormMenuSession session, boolean hasNext, boolean hasPrevious) {
+        try {
+            Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Object api = apiClass.getMethod("getInstance").invoke(null);
+            Class<?> formClass = Class.forName("org.geysermc.cumulus.form.SimpleForm");
+            Object builder = formClass.getMethod("builder").invoke(null);
+            builder = builder.getClass().getMethod("title", String.class).invoke(builder, plain(session.title()));
+            String content = "Página " + (session.page() + 1) + " • Escolha uma opção";
+            builder = builder.getClass().getMethod("content", String.class).invoke(builder, content);
+            List<Integer> actions = new ArrayList<>();
+            for (int slot : session.slots()) {
+                ItemStack item = session.inventory().getItem(slot);
+                String label = plain(item.getItemMeta().getDisplayName());
+                if (item.getAmount() > 1) label += " x" + item.getAmount();
+                builder = builder.getClass().getMethod("button", String.class).invoke(builder, label);
+                actions.add(slot);
+            }
+            if (hasPrevious) {
+                builder = builder.getClass().getMethod("button", String.class).invoke(builder, "« Página anterior");
+                actions.add(-2);
+            }
+            if (hasNext) {
+                builder = builder.getClass().getMethod("button", String.class).invoke(builder, "Próxima página »");
+                actions.add(-1);
+            }
+            builder = builder.getClass().getMethod("button", String.class).invoke(builder, "Fechar");
+            actions.add(-3);
+            final List<Integer> responseActions = List.copyOf(actions);
+            java.util.function.Consumer<Object> handler = response -> {
+                try {
+                    int button = ((Number) response.getClass().getMethod("clickedButtonId").invoke(response)).intValue();
+                    if (button >= 0 && button < responseActions.size()) {
+                        dispatchFormMenuAction(player, session, responseActions.get(button));
+                    }
+                } catch (Throwable ex) {
+                    getLogger().warning("Não foi possível ler resposta de formulário Bedrock: " + ex.getMessage());
+                }
+            };
+            builder = builder.getClass().getMethod("validResultHandler", java.util.function.Consumer.class).invoke(builder, handler);
+            Object form = builder.getClass().getMethod("build").invoke(builder);
+            java.lang.reflect.Method send = java.util.Arrays.stream(apiClass.getMethods())
+                    .filter(m -> m.getName().equals("sendForm") && m.getParameterCount() == 2 &&
+                            m.getParameterTypes()[0] == UUID.class && m.getParameterTypes()[1].isAssignableFrom(form.getClass()))
+                    .findFirst().orElseThrow();
+            send.invoke(api, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable ex) {
+            getLogger().warning("Floodgate Forms indisponível; usando interface alternativa: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private void showJavaDialog(Player player, FormMenuSession session, boolean hasNext, boolean hasPrevious) {
+        List<io.papermc.paper.registry.data.dialog.ActionButton> buttons = new ArrayList<>();
+        for (int slot : session.slots()) {
+            ItemStack item = session.inventory().getItem(slot);
+            String label = plain(item.getItemMeta().getDisplayName());
+            String tooltip = item.getItemMeta().hasLore() ? String.join(" • ", item.getItemMeta().getLore().stream().map(this::plain).toList()) : label;
+            buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
+                    Component.text(label), Component.text(tooltip), 150,
+                    io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick " + slot)));
+        }
+        if (hasPrevious) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("« Página anterior"), Component.text("Voltar uma página"), 150,
+                io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick -2")));
+        if (hasNext) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("Próxima página »"), Component.text("Avançar uma página"), 150,
+                io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick -1")));
+        if (buttons.isEmpty()) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("Fechar"), Component.text("Fechar formulário"), 150, null));
+        io.papermc.paper.registry.data.dialog.Dialog dialog =
+                io.papermc.paper.dialog.Dialog.create(builder -> builder.empty()
+                        .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Component.text(plain(session.title())))
+                                .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
+                                        Component.text("Página " + (session.page() + 1) + " • Escolha uma opção"))))
+                                .build())
+                        .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(buttons)));
+        player.showDialog(dialog);
+    }
+
+    private void dispatchFormMenuAction(Player player, FormMenuSession session, int action) {
+        if (action == -3) {
+            formMenuSessions.remove(player.getUniqueId());
+            player.closeInventory();
+            return;
+        }
+        if (action == -1 || action == -2) {
+            showFormMenuPage(player, session, session.page() + (action == -1 ? 1 : -1));
+            return;
+        }
+        ItemStack selected = session.inventory().getItem(action);
+        if (selected == null) return;
+        handleMenuClick(player, session.title(), selected, action, false, false);
+    }
+
+    private void handleFormClickCommand(Player player, String[] args) {
+        if (args.length != 1) return;
+        FormMenuSession session = formMenuSessions.get(player.getUniqueId());
+        if (session == null) return;
+        int action;
+        try { action = Integer.parseInt(args[0]); } catch (NumberFormatException ignored) { return; }
+        dispatchFormMenuAction(player, session, action);
+    }
+
     private void openMenu(Player p) {
         if (inCombat(p)) { msg(p, "§cVocê não pode usar a bússola durante o combate!"); return; }
         openInventoryMainMenu(p);
@@ -1146,10 +1319,17 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     @EventHandler(priority = EventPriority.HIGHEST)
     public void menuClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
-        if (event.getClickedInventory() == null) return;
-        String title = plain(event.getView().getTitle());
+        if (event.getClickedInventory() == null || event.getClickedInventory() != event.getView().getTopInventory()) return;
+        event.setCancelled(true);
+        handleMenuClick(p, event.getView().getTitle(), event.getCurrentItem(), event.getSlot(),
+                event.isRightClick(), event.isShiftClick());
+    }
+
+    private void handleMenuClick(Player p, String rawTitle, ItemStack item, int slot,
+                                 boolean rightClick, boolean shiftClick) {
+        String title = plain(rawTitle);
         boolean sellingMenu = title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY));
-        if (sellingMenu && event.getClickedInventory() != event.getView().getTopInventory()) { event.setCancelled(true); return; }
+        if (sellingMenu && event.getClickedInventory() != event.getView().getTopInventory()) { return; }
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         boolean managed = title.equals(plain(AUCTION_MENU)) || title.equals(plain(SHOP_SEARCH_MENU)) || title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY))
                 || title.equals(plain(CLAN_COLORS)) || title.equals(plain(MISSIONS)) || title.equals(plain(WEEKLY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))
@@ -1169,7 +1349,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.startsWith(plain(SHOP_CATEGORY_PREFIX));
         if (!managed) return;
 
-        event.setCancelled(true);
         ItemStack item = event.getCurrentItem();
         if (item == null || !item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return;
         String name = plain(item.getItemMeta().getDisplayName());
@@ -1212,7 +1391,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 default -> { }
             }
         } else if (title.equals(plain(SHOP_SPECIAL_MENU)) || title.equals(plain(SHOP_EXCLUSIVE_MENU))) {
-            SpecialPurchase purchase = specialPurchaseSlots.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            SpecialPurchase purchase = specialPurchaseSlots.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             if (purchase != null) buyGemPurchase(p, purchase);
         } else if (title.equals(plain(SHOP_CATEGORIES))) {
             if (name.equals("TODOS OS ITENS")) openAllShopProducts(p, 0);
@@ -1236,7 +1415,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 default -> { }
             }
         } else if (title.equals(plain(SELL_SELECT))) {
-            SaleSelection selection = saleMenuSelections.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            SaleSelection selection = saleMenuSelections.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             if (selection != null) openSellQuantity(p, selection);
         } else if (title.equals(plain(SELL_QUANTITY))) {
             ItemStack selected = pendingSale.get(p.getUniqueId());
@@ -1303,7 +1482,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             teleportWarp(p, name);
         } else if (title.equals(plain(TAG_ADMIN_MENU))) {
             if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Você não tem permissão."); openMenu(p); return; }
-            UUID targetId = tagAdminTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            UUID targetId = tagAdminTargets.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target != null) { selectedTagTarget.put(p.getUniqueId(), targetId); openTagAdminEditMenu(p, target); }
         } else if (title.equals(plain(TAG_EDIT_MENU))) {
@@ -1311,7 +1490,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             UUID targetId = selectedTagTarget.get(p.getUniqueId());
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target == null) { msg(p, "O jogador saiu do servidor."); openTagAdminTargetMenu(p); return; }
-            String customTag = switch (event.getSlot()) {
+            String customTag = switch (slot) {
                 case 10 -> null;
                 case 12 -> "&6&l[&e&lVIP&6&l]";
                 case 14 -> "&6&l[&e&lAJUDANTE&6&l]";
@@ -1364,7 +1543,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         } else if (title.equals(plain(SHOP_SEARCH_MENU))) {
             if (name.equals("PÁGINA ANTERIOR")) openAllShopProducts(p, shopPages.getOrDefault(p.getUniqueId(), 0) - 1);
             else if (name.equals("PRÓXIMA PÁGINA")) openAllShopProducts(p, shopPages.getOrDefault(p.getUniqueId(), 0) + 1);
-            else { ShopProduct product = findProduct(name); if (product != null) buyProduct(p, product, event.isShiftClick() ? 16 : 1); }
+            else { ShopProduct product = findProduct(name); if (product != null) buyProduct(p, product, shiftClick ? 16 : 1); }
         } else if (title.equals(plain(SHOP_CATEGORIES))) {
             if (name.equals("TODOS OS ITENS")) openAllShopProducts(p, 0);
             else if (name.equals("VENDER ITEM DO INVENTÁRIO")) openSellSelection(p);
@@ -1383,7 +1562,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else if (name.equals(plain(SHOP_SELL_ALL))) sellAll(p);
             else {
                 ShopProduct product = findProduct(name);
-                if (product != null) buyProduct(p, product, event.isShiftClick() ? 16 : 1);
+                if (product != null) buyProduct(p, product, shiftClick ? 16 : 1);
             }
         } else if (title.equals(plain(CLAN_INVITE_MENU))) {
             String targetName = name.startsWith("JOGADOR: ") ? name.substring(9) : "";
@@ -1393,7 +1572,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String clan = name.startsWith("CLAN: ") ? name.substring(6) : "";
             if (!clan.isBlank()) applyToClan(p, clan);
         } else if (title.equals(plain(CLAN_REQUESTS_MENU))) {
-            if (name.startsWith("SOLICITANTE: ")) { String applicant = name.substring(13); handleClanApplication(p, applicant, event.isRightClick()); }
+            if (name.startsWith("SOLICITANTE: ")) { String applicant = name.substring(13); handleClanApplication(p, applicant, rightClick); }
         } else if (title.equals(plain(CLAN_MANAGE_MENU))) {
             if (name.equals("DISSOLVER CLAN")) openClanDissolveMenu(p);
             else if (name.startsWith("MEMBRO: ")) { selectedClanMember.put(p.getUniqueId(), name.substring(8)); openClanMemberActionMenu(p); }
@@ -1435,7 +1614,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 openTradeTargetMenu(p);
             }
         } else if (title.equals(plain(CLAN_INVITES_MENU))) {
-            if (name.startsWith("CONVITE: ")) { if (event.isRightClick()) { getConfig().set("clan-invites." + id(p), null); saveConfig(); msg(p, "Convite recusado."); openClanInvitesMenu(p); } else { clanCommand(p, new String[]{"aceitar"}); openClanMenu(p); } }
+            if (name.startsWith("CONVITE: ")) { if (rightClick) { getConfig().set("clan-invites." + id(p), null); saveConfig(); msg(p, "Convite recusado."); openClanInvitesMenu(p); } else { clanCommand(p, new String[]{"aceitar"}); openClanMenu(p); } }
         } else if (title.equals(plain(BOUNTY_MENU))) {
             if (name.equals("CRIAR RECOMPENSA")) openBountyTargetMenu(p);
         } else if (title.equals(plain(BOUNTY_TARGET_MENU))) {
@@ -2284,7 +2463,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         tagAdminTargets.put(admin.getUniqueId(), targets);
-        admin.openInventory(inv);
+        openMenuInventory(admin, inv);
     }
 
     private void openTagAdminEditMenu(Player admin, Player target) {
@@ -2661,6 +2840,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String cmd = command.getName().toLowerCase();
 
         switch (cmd) {
+            case "essformclick" -> {
+                handleFormClickCommand(p, args);
+                return true;
+            }
+
             case "ess" -> {
                 if (args.length >= 1 && args[0].equalsIgnoreCase("npc")) {
                     if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p, "Sem permissão."); return true; }
@@ -3818,7 +4002,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 presets.setItem(12, button(Material.CHEST, "§e§lCAÇA AO TESOURO"));
                 presets.setItem(13, button(Material.GOLD_INGOT, "§b§lTORNEIO"));
                 presets.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-                p.openInventory(presets);
+                openMenuInventory(p, presets);
             } else if (event.getSlot() == 14) {
                 String activeName = getConfig().getString("admin-event.name", "Evento personalizado");
                 startAdminEventCountdown(activeName);
