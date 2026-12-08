@@ -492,10 +492,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void addGems(Player p, double amount) {
         if (amount <= 0 || !Double.isFinite(amount)) return;
-        boolean hasPrestige = buildPrestigeRanks().containsKey(id(p));
-        double finalAmount = hasPrestige ? amount * 2.0 : amount;
-        setGems(p, gems(p) + finalAmount);
-        if (hasPrestige) msg(p, "§dPrestígio ativo: recompensa de gemas dobrada! §b+" + finalAmount + " gemas");
+        setGems(p, gems(p) + amount);
     }
 
     private double money(Player p) {
@@ -891,44 +888,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         return ranks;
     }
 
-    private Map<String, Integer> buildPrestigeRanks() {
-        ConfigurationSection players = getConfig().getConfigurationSection("players");
-        if (players == null) return Map.of();
-        List<Map.Entry<String, Double>> sorted = new ArrayList<>();
-        for (String uuid : players.getKeys(false)) {
-            double hours = getConfig().getDouble("players." + uuid + ".playedHours", 0.0);
-            try {
-                Player online = Bukkit.getPlayer(UUID.fromString(uuid));
-                if (online != null) hours = online.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0;
-            } catch (IllegalArgumentException ignored) { }
-            double score = getConfig().getDouble("players." + uuid + ".kills", 0.0)
-                    + getConfig().getDouble("players." + uuid + ".gems", 0.0) + hours;
-            if (score > 0) sorted.add(Map.entry(uuid, score));
-        }
-        sorted.sort(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry::getKey));
-        Map<String, Integer> ranks = new HashMap<>();
-        for (int i = 0; i < Math.min(3, sorted.size()); i++) ranks.put(sorted.get(i).getKey(), i + 1);
-        return ranks;
-    }
-
-    private String prestigeText(int rank) {
-        return switch (rank) {
-            case 1 -> "§6§l1";
-            case 2 -> "§f§l2";
-            case 3 -> "§c§l3";
-            default -> "";
-        };
-    }
-
-    private String prestigeGlyph(int rank) {
-        return switch (rank) {
-            case 1 -> "\uE001";
-            case 2 -> "\uE002";
-            case 3 -> "\uE003";
-            default -> "";
-        };
-    }
-
     private final Map<UUID, Scoreboard> nameplateBoards = new ConcurrentHashMap<>();
 
     private void updatePlayerTag(Player ignored) {
@@ -952,7 +911,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         // prefixos/sufixos de outro jogador e sem recalcular rankings dentro dos loops.
         Map<String, Integer> moneyRanks = buildRanks("money");
         Map<String, Integer> killRanks = buildRanks("kills");
-        Map<String, Integer> prestigeRanks = buildPrestigeRanks();
         Map<UUID, String> prefixes = new HashMap<>();
         Map<UUID, Component> suffixes = new HashMap<>();
         Set<String> activeTeams = new HashSet<>();
@@ -960,14 +918,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             String teamName = "cx" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
             activeTeams.add(teamName);
             prefixes.put(target.getUniqueId(), safeTeamText(playerTag(target)));
-            int prestige = prestigeRanks.getOrDefault(id(target), -1);
-            Component suffix = LegacyComponentSerializer.legacySection().deserialize(clanTag(target) + " §7| ");
-            if (prestige > 0) {
-                suffix = suffix.append(LegacyComponentSerializer.legacySection().deserialize(prestigeText(prestige)));
-            } else {
-                suffix = suffix.append(LegacyComponentSerializer.legacySection()
-                        .deserialize("§a" + compactMoney(money(target))));
-            }
+            Component suffix = LegacyComponentSerializer.legacySection().deserialize(
+                    clanTag(target) + " §7| §a" + compactMoney(money(target)));
             suffixes.put(target.getUniqueId(), suffix);
         }
 
@@ -1023,12 +975,11 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (online.isEmpty()) return;
         Map<String, Integer> moneyRanks = buildRanks("money");
         Map<String, Integer> killRanks = buildRanks("kills");
-        Map<String, Integer> prestigeRanks = buildPrestigeRanks();
-        for (Player player : online) refreshSidebar(player, moneyRanks, killRanks, prestigeRanks);
+        for (Player player : online) refreshSidebar(player, moneyRanks, killRanks);
     }
 
     private void refreshSidebar(Player player, Map<String, Integer> moneyRanks,
-                                Map<String, Integer> killRanks, Map<String, Integer> prestigeRanks) {
+                                Map<String, Integer> killRanks) {
         Scoreboard board = nameplateBoards.get(player.getUniqueId());
         if (board == null) return;
         org.bukkit.scoreboard.Objective objective = board.getObjective("csd_sidebar");
@@ -1050,8 +1001,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         lines.add("§dSeu ranking: §f$" + (mr > 0 ? mr : "-") + " §7/ §c⚔" + (kr > 0 ? kr : "-"));
         lines.add("§cMortes: §f" + player.getStatistic(org.bukkit.Statistic.DEATHS));
         lines.add("§6Seu clan: §f" + getConfig().getString("players." + id(player) + ".clan", "Nenhum"));
-        int prestige = prestigeRanks.getOrDefault(id(player), -1);
-        if (prestige > 0) lines.add("§eSeu prestígio: " + prestigeText(prestige));
         List<String> rendered = new ArrayList<>();
         int score = lines.size();
         for (int i = 0; i < lines.size(); i++) {
