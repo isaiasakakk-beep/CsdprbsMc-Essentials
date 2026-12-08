@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - update-1.6.0-reset-npcs-tags-killstreak-admin
+      - forms-no-prestige-2.1.0
   pull_request:
     branches:
       - main
