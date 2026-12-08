@@ -1274,7 +1274,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(21, button(Material.CLOCK, "§a§lMISSÕES SEMANAIS DE DINHEIRO"));
         inv.setItem(22, button(Material.DIAMOND, "§b§lMISSÕES SEMANAIS DE GEMAS"));
 
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private ItemStack gemIcon(String name) {
@@ -1328,9 +1328,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void handleMenuClick(Player p, String rawTitle, ItemStack item, int slot,
                                  boolean rightClick, boolean shiftClick) {
         String title = plain(rawTitle);
-        boolean sellingMenu = title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY));
-        if (sellingMenu && event.getClickedInventory() != event.getView().getTopInventory()) { return; }
-        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         boolean managed = title.equals(plain(AUCTION_MENU)) || title.equals(plain(SHOP_SEARCH_MENU)) || title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY))
                 || title.equals(plain(CLAN_COLORS)) || title.equals(plain(MISSIONS)) || title.equals(plain(WEEKLY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))
                 || title.equals(plain(MENU)) || title.equals(plain(TRADE_TARGET_MENU)) || title.equals(plain(TRADE_REQUEST_MENU))
@@ -1349,7 +1346,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 || title.startsWith(plain(SHOP_CATEGORY_PREFIX));
         if (!managed) return;
 
-        ItemStack item = event.getCurrentItem();
         if (item == null || !item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return;
         String name = plain(item.getItemMeta().getDisplayName());
 
@@ -1694,7 +1690,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(47, button(Material.WRITABLE_BOOK, "§e§lPEDIDOS RECEBIDOS"));
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         inv.setItem(53, button(Material.PAPER, "§e§lMEUS PEDIDOS"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openHomeMenu(Player p) {
@@ -1710,7 +1706,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             ItemMeta meta=item.getItemMeta(); meta.setLore(List.of("§7Clique para abrir opções:","§aTeleportar","§eEditar localização","§cApagar home")); item.setItemMeta(meta);
             inv.setItem(slots[i], item);
         }
-        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openHomeActions(Player p, String home) {
@@ -1721,7 +1717,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(13, button(Material.COMPASS, "§e§lEDITAR LOCAL"));
         inv.setItem(16, button(Material.BARRIER, "§c§lAPAGAR HOME"));
         inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openTpaRequests(Player p) {
@@ -1734,7 +1730,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(13, button(Material.PLAYER_HEAD, "§fPedido de: " + requester.getName()));
         } else inv.setItem(13, button(Material.BARRIER, "§cNenhum pedido pendente"));
         inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void createNextHome(Player p) {
@@ -1763,7 +1759,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         List<String> names=section==null?new ArrayList<>():new ArrayList<>(section.getKeys(false)); names.sort(String.CASE_INSENSITIVE_ORDER);
         Inventory inv=Bukkit.createInventory(null,54,WARP_MENU); int slot=0;
         for(String name:names){if(slot>=45)break;inv.setItem(slot++,button(Material.ENDER_EYE,"§b"+name));}
-        inv.setItem(49,button(Material.BARRIER,BACK_BUTTON));p.openInventory(inv);
+        inv.setItem(49,button(Material.BARRIER,BACK_BUTTON));openMenuInventory(p, inv);
     }
 
     private void teleportWarp(Player p,String warp) {
@@ -1778,7 +1774,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(13, gemIcon("§b§lITENS ESPECIAIS (GEMAS)"));
         inv.setItem(15, button(Material.NETHER_STAR, "§6§lITENS EXCLUSIVOS (GEMAS)"));
         inv.setItem(31, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openNormalShop(Player p) {
@@ -1790,7 +1786,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(25, button(Material.CHEST, "§e§lTODOS OS ITENS"));
         inv.setItem(29, button(Material.GOLD_INGOT, "§a§lVENDER ITEM DO INVENTÁRIO"));
         inv.setItem(30, button(Material.CHEST, "§a§lVENDER TUDO"));
-        inv.setItem(31, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(31, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openShopCategory(Player p, String category) { openShopCategory(p, category, 0); }
@@ -1815,7 +1811,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         inv.setItem(50, button(Material.PAPER, "§fPágina " + (page + 1) + "/" + pages + " • " + products.size() + " itens"));
         inv.setItem(51, button(Material.CHEST, "§e§lTODOS OS ITENS"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private double shopPrice(ShopProduct product) { return getConfig().getDouble("shop.prices." + product.material().name(), product.price()); }
@@ -1870,7 +1866,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         inv.setItem(50, button(Material.PAPER, "§fPágina " + (page + 1) + "/" + pages + " • " + products.size() + " itens"));
         shopPages.put(p.getUniqueId(), page);
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openSpecialShop(Player p) {
@@ -1902,7 +1898,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(49, gemIcon("§bSaldo: " + gems(p) + " gemas"));
         inv.setItem(53, button(Material.BARRIER, BACK_BUTTON));
         specialPurchaseSlots.put(p.getUniqueId(), slots);
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openExclusiveShop(Player p) {
@@ -1914,7 +1910,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(22, gemIcon("§bSaldo: " + gems(p) + " gemas"));
         inv.setItem(26, button(Material.BARRIER, BACK_BUTTON));
         specialPurchaseSlots.put(p.getUniqueId(), slots);
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void addGemShopItem(Inventory inv, Map<Integer, SpecialPurchase> slots, int slot,
@@ -2100,7 +2096,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         saleMenuSelections.put(p.getUniqueId(), selections);
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         if (slot == 0) msg(p, "Você não possui itens aceitos pela loja.");
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openSellQuantity(Player p, SaleSelection selection) {
@@ -2116,7 +2112,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         inv.setItem(22, button(Material.EMERALD, "§a§lTUDO: " + chosen.getAmount()));
         inv.setItem(26, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openSellConfirmation(Player p, ItemStack chosen) {
@@ -2128,7 +2124,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR VENDA"));
         inv.setItem(13, chosen.clone());
         inv.setItem(15, button(Material.RED_WOOL, "§c§lCANCELAR"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
         msg(p, "Confirme a venda de " + chosen.getAmount() + "x " + product.name() + " por $" + total + ".");
     }
 
@@ -2222,7 +2218,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         String[] codes = {"§f","§e","§c","§9","§a","§d","§b","§6","§5","§3","§2","§4"};
         for (int i = 0; i < labels.length; i++) inv.setItem(i, button(Material.WHITE_WOOL, "§fCOR: " + labels[i]));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private String colorCode(String label) {
@@ -2273,7 +2269,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             } catch (Exception ignored) { }
         }
         inv.setItem(51, button(Material.TNT, "§c§lDISSOLVER CLAN"));
-        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openClanMemberActionMenu(Player p) {
@@ -2285,14 +2281,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(11, button(Material.GOLDEN_HELMET, "§e§lTRANSFERIR LIDERANÇA"));
             inv.setItem(15, button(Material.RED_WOOL, "§c§lEXPULSAR MEMBRO"));
         }
-        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openClanDissolveMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, CLAN_DISSOLVE_MENU);
         inv.setItem(11, button(Material.RED_WOOL, "§c§lCONFIRMAR DISSOLUÇÃO"));
         inv.setItem(15, button(Material.LIME_WOOL, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openClanInfoMenu(Player p) {
@@ -2315,7 +2311,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 inv.setItem(slot++, offlineHead(uuid, "§f" + (memberName == null ? "Desconhecido" : memberName)));
             } catch (Exception ignored) { }
         }
-        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openClanMenu(Player p) {
@@ -2334,7 +2330,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(21, button(Material.WRITABLE_BOOK, "§6§lSOLICITAÇÕES"));
         }
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openClanInviteMenu(Player p) {
@@ -2353,7 +2349,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         if (slot == 0) msg(p, "Não há jogadores online disponíveis para convidar.");
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openClanBrowserMenu(Player p) {
@@ -2376,7 +2372,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void applyToClan(Player p, String clan) {
@@ -2410,7 +2406,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         if (slot == 0) msg(p, "Seu clan não tem solicitações pendentes.");
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void handleClanApplication(Player leader, String applicant, boolean reject) {
@@ -2439,7 +2435,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 ItemMeta meta = head.getItemMeta(); meta.setLore(List.of("§aClique esquerdo para aceitar", "§cClique direito para recusar")); head.setItemMeta(meta); inv.setItem(13, head);
             } catch (Exception ignored) { }
         } else inv.setItem(13, button(Material.BARRIER, "§cNenhum convite pendente"));
-        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void buy(Player p, String name) {
@@ -2476,7 +2472,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(16, button(Material.SHIELD, "§6§lTAG MOD"));
         inv.setItem(18, button(Material.NETHER_STAR, "§e§lTAG ADMIN"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        admin.openInventory(inv);
+        openMenuInventory(admin, inv);
     }
 
     private void openProfileMenu(Player p) {
@@ -2487,7 +2483,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(14, button(Material.NETHER_STAR, "§eREPUTAÇÃO: §f" + getConfig().getInt(path + ".reputation")));
         inv.setItem(16, button(Material.IRON_SWORD, "§cKILLS: §f" + getConfig().getInt(path + ".kills")));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openPayTargetMenu(Player p) {
@@ -2498,7 +2494,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(slot++, playerHead(target, "§eJOGADOR: " + target.getName()));
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openPayAmountMenu(Player p) {
@@ -2508,7 +2504,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         for (int i=0;i<amounts.length;i++) inv.setItem(slots[i], button(Material.GOLD_INGOT, "§eVALOR: " + (long)amounts[i]));
         inv.setItem(16, button(Material.EMERALD_BLOCK, "§a§lVALOR: TUDO"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openBankMenu(Player p) {
@@ -2526,7 +2522,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(34, button(Material.GOLD_BLOCK, "§e§lSACAR: TUDO"));
         inv.setItem(40, button(Material.EMERALD, "§a§lTRANSFERIR DINHEIRO"));
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void transferBank(Player p, boolean deposit, double amount) {
@@ -2576,7 +2572,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(45, button(Material.WRITABLE_BOOK, "§e§lPEDIDOS RECEBIDOS"));
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         if (slot == 0) msg(p, "Não há jogadores disponíveis para trocar agora.");
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openTradeRequestsMenu(Player p) {
@@ -2596,7 +2592,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(13, button(Material.BARRIER, "§cNENHUM PEDIDO PENDENTE"));
         }
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void handleTradeCommand(Player p, String[] args) {
@@ -2631,7 +2627,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(49, button(session.accepted.contains(own) ? Material.LIME_WOOL : Material.GREEN_WOOL, session.accepted.contains(own) ? "§a§lACEITE REGISTRADO" : "§a§lACEITAR TROCA"));
         inv.setItem(51, button(Material.PAPER, "§e§lOFERTA DE " + (partner == null ? "JOGADOR" : partner.getName())));
         inv.setItem(53, button(Material.RED_WOOL, "§c§lRECUSAR TROCA"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void giveTradeItems(Player player, List<ItemStack> items) {
@@ -2737,7 +2733,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         auctionSlots.put(p.getUniqueId(),slots);
         inv.setItem(45,button(Material.GOLD_INGOT,"§a§lANUNCIAR ITEM"));
-        inv.setItem(49,button(Material.BARRIER,BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(49,button(Material.BARRIER,BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openAuctionItemMenu(Player p) {
@@ -2756,7 +2752,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         auctionItemSlots.put(p.getUniqueId(),slots);
         inv.setItem(49,button(Material.BARRIER,BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAuctionPriceMenu(Player p) {
@@ -2764,7 +2760,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         double[] prices={10,50,100,250,500,1000,5000}; int[] slots={10,11,12,13,14,15,16};
         for(int i=0;i<prices.length;i++) inv.setItem(slots[i],button(Material.GOLD_INGOT,"§ePREÇO: "+(long)prices[i]));
         inv.setItem(22,button(Material.BARRIER,BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -3334,7 +3330,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         if (weekly) inv.setItem(4, button(Material.CLOCK, "§7Reinicia toda segunda-feira"));
         else inv.setItem(4, button(Material.NETHER_STAR, "§7Desafios especiais permanentes"));
-        inv.setItem(31, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(31, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void claimChallenge(Player p, String missionId, boolean weekly) {
@@ -3441,7 +3437,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private double moneyById(String playerId) {
@@ -3526,7 +3522,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             ItemMeta meta = item.getItemMeta(); meta.setLore(List.of("§7" + c.description(), "§7Progresso: §f" + progress + "/" + c.target(), "§7Recompensa: §a$" + c.reward(), claimed ? "§aJá resgatado" : progress >= c.target() ? "§eClique para receber" : "§cEm andamento")); item.setItemMeta(meta);
             inv.setItem(slots[i], item);
         }
-        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void claimContract(Player p, String contractId) {
@@ -3554,7 +3550,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(49, button(Material.GOLD_INGOT, "§e§lCRIAR RECOMPENSA"));
         inv.setItem(53, button(Material.BARRIER, BACK_BUTTON));
         if (slot == 0) msg(p, "Ainda não existem jogadores procurados.");
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openBountyTargetMenu(Player p) {
@@ -3564,7 +3560,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (slot >= 45) break;
             inv.setItem(slot++, playerHead(target, "§eALVO: " + target.getName()));
         }
-        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(49, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void openBountyAmountMenu(Player p) {
@@ -3573,7 +3569,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         int[] slots = {10, 11, 12, 13, 14, 15};
         for (int i = 0; i < amounts.length; i++) inv.setItem(slots[i], button(Material.GOLD_INGOT, "§eVALOR: " + (long) amounts[i]));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void setBounty(Player p, Player target, double amount) {
@@ -3848,7 +3844,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(24, button(Material.BARRIER, "§cDESBANIR JOGADORES"));
         inv.setItem(25, button(Material.CHEST, "§eGERENCIAR INVENTÁRIOS"));
         inv.setItem(26, button(Material.REDSTONE, "§aOTIMIZADOR / TPS"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     @EventHandler
@@ -4031,7 +4027,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR RESET"));
         inv.setItem(13, button(Material.BARRIER, "§cApaga dados de jogadores"));
         inv.setItem(15, button(Material.RED_WOOL, "§c§lCANCELAR"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminStatTargetMenu(Player p) {
@@ -4047,7 +4043,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         adminStatMenuTargets.put(p.getUniqueId(), targets);
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminStatChoiceMenu(Player p, Player target) {
@@ -4056,7 +4052,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.IRON_SWORD, "§cZERAR KILLS"));
         inv.setItem(15, button(Material.GOLD_INGOT, "§6ZERAR DINHEIRO"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminUnbanMenu(Player p, int requestedPage) {
@@ -4084,7 +4080,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(48, button(Material.ARROW, "§ePágina anterior"));
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
         inv.setItem(50, button(Material.ARROW, "§ePróxima página"));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminInventoryTargetMenu(Player p) {
@@ -4099,7 +4095,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         }
         adminInventoryTargetSlots.put(p.getUniqueId(), slots);
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminInventoryActionMenu(Player p, Player target) {
@@ -4108,7 +4104,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.CHEST, "§cLIMPAR INVENTÁRIO COMPLETO"));
         inv.setItem(15, button(Material.ENDER_CHEST, "§5LIMPAR ENDER CHEST"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminOptimizerMenu(Player p) {
@@ -4116,7 +4112,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(11, button(Material.COMPARATOR, "§aVER TPS E CHUNKS"));
         inv.setItem(15, button(Material.FEATHER, "§aOTIMIZAÇÃO DE DESEMPENHO"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminBanMenu(Player p) {
@@ -4127,7 +4123,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             inv.setItem(slot++, playerHead(target, "§c" + target.getName()));
         }
         inv.setItem(49, button(Material.BARRIER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void openAdminEventsMenu(Player p) {
@@ -4138,7 +4134,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(15, button(Material.BARRIER, "§c§lENCERRAR EVENTO"));
         inv.setItem(17, button(Material.PAPER, "§b§lANUNCIAR EVENTO ATIVO"));
         inv.setItem(22, button(Material.PAPER, BACK_BUTTON));
-        p.openInventory(inv);
+        openMenuInventory(p, inv);
     }
 
     private void startAdminEventCountdown(String eventName) {
@@ -4165,7 +4161,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         Inventory inv = Bukkit.createInventory(null, 27, TREASURE_MENU);
         inv.setItem(13, button(activeTreasure == null ? Material.BARRIER : Material.CHEST, activeTreasure == null ? "§cNenhum tesouro ativo" : "§a§lTESOURO ESCONDIDO ATIVO"));
         inv.setItem(15, button(Material.PAPER, "§e§lATUALIZAR"));
-        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); p.openInventory(inv);
+        inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
     }
 
     private void spawnTreasure() {
