@@ -1258,7 +1258,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openInventoryMainMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 36, MENU);
+        Inventory inv = createMenuInventory( 36, MENU);
 
         inv.setItem(10, button(Material.ENDER_PEARL, "§f§6§lTPA"));
         inv.setItem(11, button(Material.RED_BED, "§f§e§lHOME"));
@@ -1681,7 +1681,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openTpaMenu(Player p) {
         List<? extends Player> targets = Bukkit.getOnlinePlayers().stream().filter(target -> !target.equals(p))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
-        Inventory inv = Bukkit.createInventory(null, 54, TPA_MENU);
+        Inventory inv = createMenuInventory( 54, TPA_MENU);
         int slot = 0;
         for (Player target : targets) { if (slot >= 45) break; inv.setItem(slot++, playerHead(target, "§a" + target.getName())); }
         boolean here = tpaMode.getOrDefault(p.getUniqueId(), false);
@@ -1698,7 +1698,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         ConfigurationSection homes = getConfig().getConfigurationSection(path);
         List<String> names = homes == null ? new ArrayList<>() : new ArrayList<>(homes.getKeys(false));
         names.sort(String.CASE_INSENSITIVE_ORDER);
-        Inventory inv = Bukkit.createInventory(null, 27, HOME_MENU);
+        Inventory inv = createMenuInventory( 27, HOME_MENU);
         inv.setItem(10, button(Material.EMERALD, "§a§lCRIAR HOME"));
         int[] slots = {12,13,14,15,16};
         for (int i=0; i<Math.min(names.size(), slots.length); i++) {
@@ -1712,7 +1712,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openHomeActions(Player p, String home) {
         if (!getConfig().contains("players." + id(p) + ".homes." + home)) { msg(p, "Home não encontrada."); openHomeMenu(p); return; }
         selectedHomes.put(p.getUniqueId(), home);
-        Inventory inv = Bukkit.createInventory(null, 27, HOME_ACTION_MENU);
+        Inventory inv = createMenuInventory( 27, HOME_ACTION_MENU);
         inv.setItem(10, button(Material.ENDER_PEARL, "§a§lTELEPORTAR"));
         inv.setItem(13, button(Material.COMPASS, "§e§lEDITAR LOCAL"));
         inv.setItem(16, button(Material.BARRIER, "§c§lAPAGAR HOME"));
@@ -1721,7 +1721,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openTpaRequests(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, TPA_REQUEST_MENU);
+        Inventory inv = createMenuInventory( 27, TPA_REQUEST_MENU);
         UUID requesterId = tpa.get(p.getUniqueId());
         Player requester = requesterId == null ? null : Bukkit.getPlayer(requesterId);
         if (requester != null) {
@@ -1757,7 +1757,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openWarpMenu(Player p) {
         ConfigurationSection section=getConfig().getConfigurationSection("warps");
         List<String> names=section==null?new ArrayList<>():new ArrayList<>(section.getKeys(false)); names.sort(String.CASE_INSENSITIVE_ORDER);
-        Inventory inv=Bukkit.createInventory(null,54,WARP_MENU); int slot=0;
+        Inventory inv=createMenuInventory(54,WARP_MENU); int slot=0;
         for(String name:names){if(slot>=45)break;inv.setItem(slot++,button(Material.ENDER_EYE,"§b"+name));}
         inv.setItem(49,button(Material.BARRIER,BACK_BUTTON));openMenuInventory(p, inv);
     }
@@ -1769,7 +1769,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openShop(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 36, SHOP_MAIN_MENU);
+        Inventory inv = createMenuInventory( 36, SHOP_MAIN_MENU);
         inv.setItem(11, button(Material.CHEST, "§e§lLOJA NORMAL"));
         inv.setItem(13, gemIcon("§b§lITENS ESPECIAIS (GEMAS)"));
         inv.setItem(15, button(Material.NETHER_STAR, "§6§lITENS EXCLUSIVOS (GEMAS)"));
@@ -1778,7 +1778,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openNormalShop(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 36, SHOP_CATEGORIES);
+        Inventory inv = createMenuInventory( 36, SHOP_CATEGORIES);
         Material[] icons = {Material.DIAMOND, Material.BRICKS, Material.OAK_LOG, Material.WHEAT, Material.COOKED_BEEF, Material.REDSTONE,
                 Material.IRON_SWORD, Material.NETHERRACK, Material.PAINTING, Material.CHEST, Material.NETHER_STAR, Material.BARREL};
         int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23};
@@ -1796,7 +1796,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         int pages = Math.max(1, (products.size() + 44) / 45);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
         shopPages.put(p.getUniqueId(), page);
-        Inventory inv = Bukkit.createInventory(null, 54, SHOP_CATEGORY_PREFIX + category + " #" + (page + 1));
+        Inventory inv = createMenuInventory( 54, SHOP_CATEGORY_PREFIX + category + " #" + (page + 1));
         int start = page * 45;
         for (int i = start; i < Math.min(start + 45, products.size()); i++) {
             ShopProduct product = products.get(i); ItemStack item = new ItemStack(product.material()); ItemMeta meta = item.getItemMeta();
@@ -1850,7 +1850,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         List<ShopProduct> products = SHOP_PRODUCTS.stream().sorted(Comparator.comparing(ShopProduct::name, String.CASE_INSENSITIVE_ORDER)).toList();
         int pages = Math.max(1, (products.size() + 44) / 45);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
-        Inventory inv = Bukkit.createInventory(null, 54, SHOP_SEARCH_MENU);
+        Inventory inv = createMenuInventory( 54, SHOP_SEARCH_MENU);
         int start = page * 45;
         for (int i = start; i < Math.min(start + 45, products.size()); i++) {
             ShopProduct product = products.get(i);
@@ -1870,7 +1870,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openSpecialShop(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, SHOP_SPECIAL_MENU);
+        Inventory inv = createMenuInventory( 54, SHOP_SPECIAL_MENU);
         Map<Integer, SpecialPurchase> slots = new HashMap<>();
         int slot = 10;
         addGemShopItem(inv, slots, slot++, Material.ENCHANTED_BOOK, "§bLivro: Queda Suave IV", "enchant", "feather_falling:4", 10);
@@ -1902,7 +1902,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openExclusiveShop(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, SHOP_EXCLUSIVE_MENU);
+        Inventory inv = createMenuInventory( 27, SHOP_EXCLUSIVE_MENU);
         Map<Integer, SpecialPurchase> slots = new HashMap<>();
         addGemShopItem(inv, slots, 11, Material.NETHERITE_PICKAXE, "§b§lPICARETA 3x3", "exclusive", "3x3", 25);
         addGemShopItem(inv, slots, 13, Material.NETHERITE_SHOVEL, "§b§lPÁ NIVELADORA 3x3", "exclusive", "shovel3x3", 20);
@@ -2075,7 +2075,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openSellSelection(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, SELL_SELECT);
+        Inventory inv = createMenuInventory( 54, SELL_SELECT);
         Map<Integer, SaleSelection> selections = new HashMap<>();
         int slot = 0;
         ItemStack[] contents = p.getInventory().getStorageContents();
@@ -2103,7 +2103,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         ItemStack chosen = selection.item().clone();
         pendingSale.put(p.getUniqueId(), chosen.clone());
         pendingSaleSlot.put(p.getUniqueId(), selection.sourceSlot());
-        Inventory inv = Bukkit.createInventory(null, 27, SELL_QUANTITY);
+        Inventory inv = createMenuInventory( 27, SELL_QUANTITY);
         int[] amounts = {1, 16, 32, 64};
         int[] slots = {10, 12, 14, 16};
         for (int i = 0; i < amounts.length; i++) {
@@ -2120,7 +2120,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         ShopProduct product = SHOP_PRODUCTS.stream().filter(x -> x.material() == chosen.getType()).findFirst().orElse(null);
         if (product == null) return;
         double total = Math.floor(sellUnitPrice(product) * chosen.getAmount() * 100) / 100;
-        Inventory inv = Bukkit.createInventory(null, 27, SELL_CONFIRM);
+        Inventory inv = createMenuInventory( 27, SELL_CONFIRM);
         inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR VENDA"));
         inv.setItem(13, chosen.clone());
         inv.setItem(15, button(Material.RED_WOOL, "§c§lCANCELAR"));
@@ -2213,7 +2213,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openClanColorMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, CLAN_COLORS);
+        Inventory inv = createMenuInventory( 27, CLAN_COLORS);
         String[] labels = {"BRANCO","AMARELO","VERMELHO","AZUL","VERDE","ROSA","CIANO","LARANJA","ROXO","AZUL ESCURO","VERDE ESCURO","VERMELHO ESCURO"};
         String[] codes = {"§f","§e","§c","§9","§a","§d","§b","§6","§5","§3","§2","§4"};
         for (int i = 0; i < labels.length; i++) inv.setItem(i, button(Material.WHITE_WOOL, "§fCOR: " + labels[i]));
@@ -2255,7 +2255,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openClanManageMenu(Player p) {
         String clan = getConfig().getString("players." + id(p) + ".clan");
         if (clan == null || !id(p).equals(getConfig().getString("clans." + clan + ".leader"))) { msg(p, "Somente o líder pode gerenciar o clan."); openClanMenu(p); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, CLAN_MANAGE_MENU);
+        Inventory inv = createMenuInventory( 54, CLAN_MANAGE_MENU);
         int slot = 0;
         for (String member : getConfig().getStringList("clans." + clan + ".members")) {
             if (member.equals(id(p)) || slot >= 45) continue;
@@ -2274,7 +2274,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openClanMemberActionMenu(Player p) {
         String member = selectedClanMember.get(p.getUniqueId());
-        Inventory inv = Bukkit.createInventory(null, 27, CLAN_MEMBER_ACTION_MENU);
+        Inventory inv = createMenuInventory( 27, CLAN_MEMBER_ACTION_MENU);
         if (member != null) {
             UUID uuid = null; try { uuid = UUID.fromString(member); } catch (Exception ignored) { }
             if (uuid != null) inv.setItem(13, offlineHead(uuid, "§eMEMBRO SELECIONADO"));
@@ -2285,7 +2285,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openClanDissolveMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, CLAN_DISSOLVE_MENU);
+        Inventory inv = createMenuInventory( 27, CLAN_DISSOLVE_MENU);
         inv.setItem(11, button(Material.RED_WOOL, "§c§lCONFIRMAR DISSOLUÇÃO"));
         inv.setItem(15, button(Material.LIME_WOOL, BACK_BUTTON));
         openMenuInventory(p, inv);
@@ -2294,7 +2294,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openClanInfoMenu(Player p) {
         String clan = getConfig().getString("players." + id(p) + ".clan");
         if (clan == null || !getConfig().contains("clans." + clan)) { msg(p, "Você não está em um clan."); openClanMenu(p); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, CLAN_INFO_MENU);
+        Inventory inv = createMenuInventory( 54, CLAN_INFO_MENU);
         String leader = getConfig().getString("clans." + clan + ".leader");
         inv.setItem(4, button(Material.NAME_TAG, "§e§lCLAN: " + clan));
         try {
@@ -2315,7 +2315,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openClanMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, CLANS);
+        Inventory inv = createMenuInventory( 27, CLANS);
         String ownClan = hasValidClan(p) ? getConfig().getString("players." + id(p) + ".clan") : null;
         inv.setItem(10, button(Material.NAME_TAG, "§e§lCRIAR CLAN"));
         inv.setItem(11, button(Material.PLAYER_HEAD, "§a§lCONVIDAR JOGADOR"));
@@ -2339,7 +2339,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         List<? extends Player> candidates = Bukkit.getOnlinePlayers().stream().filter(target -> !target.equals(p)
                 && !hasValidClan(target))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
-        Inventory inv = Bukkit.createInventory(null, 54, CLAN_INVITE_MENU);
+        Inventory inv = createMenuInventory( 54, CLAN_INVITE_MENU);
         int slot = 0;
         for (Player target : candidates) {
             if (slot >= 45) break;
@@ -2354,7 +2354,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openClanBrowserMenu(Player p) {
         ConfigurationSection clans = getConfig().getConfigurationSection("clans");
-        Inventory inv = Bukkit.createInventory(null, 54, CLAN_BROWSER_MENU);
+        Inventory inv = createMenuInventory( 54, CLAN_BROWSER_MENU);
         if (clans != null) {
             List<String> names = new ArrayList<>(clans.getKeys(false)); names.sort(String.CASE_INSENSITIVE_ORDER);
             int slot = 0;
@@ -2391,7 +2391,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openClanRequestsMenu(Player p) {
         String clan = getConfig().getString("players." + id(p) + ".clan");
         if (clan == null || !id(p).equals(getConfig().getString("clans." + clan + ".leader"))) { msg(p, "Somente o líder pode ver as solicitações."); openClanMenu(p); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, CLAN_REQUESTS_MENU);
+        Inventory inv = createMenuInventory( 54, CLAN_REQUESTS_MENU);
         ConfigurationSection requests = getConfig().getConfigurationSection("clan-applications." + clan);
         int slot = 0;
         if (requests != null) for (String applicant : requests.getKeys(false)) {
@@ -2426,7 +2426,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openClanInvitesMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, CLAN_INVITES_MENU);
+        Inventory inv = createMenuInventory( 27, CLAN_INVITES_MENU);
         String clan = getConfig().getString("clan-invites." + id(p));
         if (clan != null && getConfig().contains("clans." + clan)) {
             String leader = getConfig().getString("clans." + clan + ".leader");
@@ -2446,7 +2446,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openTagAdminTargetMenu(Player admin) {
         if (!admin.isOp() && !admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, TAG_ADMIN_MENU);
+        Inventory inv = createMenuInventory( 54, TAG_ADMIN_MENU);
         Map<Integer, UUID> targets = new HashMap<>();
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream()
@@ -2464,7 +2464,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openTagAdminEditMenu(Player admin, Player target) {
         if (!admin.isOp() && !admin.hasPermission("csdprbsmc.admin")) { msg(admin, "Você não tem permissão."); return; }
-        Inventory inv = Bukkit.createInventory(null, 27, TAG_EDIT_MENU);
+        Inventory inv = createMenuInventory( 27, TAG_EDIT_MENU);
         inv.setItem(4, playerHead(target, "§e§lJOGADOR: " + target.getName()));
         inv.setItem(10, button(Material.NAME_TAG, "§e§lMEMBRO PADRÃO"));
         inv.setItem(12, button(Material.GOLD_INGOT, "§6§lTAG VIP"));
@@ -2477,7 +2477,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openProfileMenu(Player p) {
         String path = "players." + id(p);
-        Inventory inv = Bukkit.createInventory(null, 27, PROFILE_MENU);
+        Inventory inv = createMenuInventory( 27, PROFILE_MENU);
         inv.setItem(10, button(Material.GOLD_INGOT, "§eCARTEIRA: §a$" + money(p)));
         inv.setItem(12, button(Material.BARREL, "§6BANCO: §a$" + getConfig().getDouble(path + ".bank")));
         inv.setItem(14, button(Material.NETHER_STAR, "§eREPUTAÇÃO: §f" + getConfig().getInt(path + ".reputation")));
@@ -2487,7 +2487,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openPayTargetMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, PAY_TARGET_MENU);
+        Inventory inv = createMenuInventory( 54, PAY_TARGET_MENU);
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream().filter(other -> !other.equals(p)).sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
             if (slot >= 45) break;
@@ -2498,7 +2498,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openPayAmountMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, PAY_AMOUNT_MENU);
+        Inventory inv = createMenuInventory( 27, PAY_AMOUNT_MENU);
         double[] amounts = {10, 50, 100, 500, 1000};
         int[] slots = {10, 11, 12, 13, 14};
         for (int i=0;i<amounts.length;i++) inv.setItem(slots[i], button(Material.GOLD_INGOT, "§eVALOR: " + (long)amounts[i]));
@@ -2509,7 +2509,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openBankMenu(Player p) {
         String path = "players." + id(p) + ".bank";
-        Inventory inv = Bukkit.createInventory(null, 54, BANK_MENU);
+        Inventory inv = createMenuInventory( 54, BANK_MENU);
         inv.setItem(4, button(Material.BARREL, "§6§lSALDO DO BANCO: §a$" + getConfig().getDouble(path)));
         inv.setItem(22, button(Material.GOLD_INGOT, "§e§lCARTEIRA: §a$" + money(p)));
         double[] values = {10, 50, 100, 500, 1000};
@@ -2561,7 +2561,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openTradeTargetMenu(Player p) {
         if (inCombat(p)) { msg(p, "§cVocê não pode iniciar uma troca durante o combate."); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, TRADE_TARGET_MENU);
+        Inventory inv = createMenuInventory( 54, TRADE_TARGET_MENU);
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream().filter(other -> !other.equals(p) && !inCombat(other)).sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
             if (slot >= 45) break;
@@ -2578,7 +2578,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openTradeRequestsMenu(Player p) {
         UUID requesterId = tradeRequests.get(p.getUniqueId());
         Player requester = requesterId == null ? null : Bukkit.getPlayer(requesterId);
-        Inventory inv = Bukkit.createInventory(null, 27, TRADE_REQUEST_MENU);
+        Inventory inv = createMenuInventory( 27, TRADE_REQUEST_MENU);
         if (requester != null) {
             ItemStack head = playerHead(requester, "§ePEDIDO DE: " + requester.getName());
             ItemMeta meta = head.getItemMeta();
@@ -2618,7 +2618,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openTradeMenu(Player p) {
         TradeSession session = tradeByPlayer.get(p.getUniqueId()); if (session == null) return;
         UUID own = p.getUniqueId(), other = session.other(own); Player partner = Bukkit.getPlayer(other);
-        Inventory inv = Bukkit.createInventory(null, 54, TRADE_MENU);
+        Inventory inv = createMenuInventory( 54, TRADE_MENU);
         List<ItemStack> ownOffer = session.offers.get(own), otherOffer = session.offers.get(other);
         for (int i=0;i<Math.min(18,ownOffer.size());i++) inv.setItem(i, ownOffer.get(i).clone());
         for (int i=0;i<Math.min(18,otherOffer.size());i++) inv.setItem(27+i, otherOffer.get(i).clone());
@@ -2722,7 +2722,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAuction(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, AUCTION_MENU); Map<Integer,String> slots = new HashMap<>();
+        Inventory inv = createMenuInventory( 54, AUCTION_MENU); Map<Integer,String> slots = new HashMap<>();
         ConfigurationSection section = getConfig().getConfigurationSection("auction.listings"); int slot=0;
         if (section != null) for (String key : section.getKeys(false)) {
             if (slot >= 45) break; String path="auction.listings."+key; ItemStack item=getConfig().getItemStack(path+".item");
@@ -2737,7 +2737,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAuctionItemMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, AUCTION_ITEM_MENU);
+        Inventory inv = createMenuInventory( 54, AUCTION_ITEM_MENU);
         Map<Integer,Integer> slots = new HashMap<>();
         for (int source=0; source<36; source++) {
             ItemStack item = p.getInventory().getItem(source);
@@ -2756,7 +2756,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAuctionPriceMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, AUCTION_PRICE_MENU);
+        Inventory inv = createMenuInventory( 27, AUCTION_PRICE_MENU);
         double[] prices={10,50,100,250,500,1000,5000}; int[] slots={10,11,12,13,14,15,16};
         for(int i=0;i<prices.length;i++) inv.setItem(slots[i],button(Material.GOLD_INGOT,"§ePREÇO: "+(long)prices[i]));
         inv.setItem(22,button(Material.BARRIER,BACK_BUTTON));
@@ -3319,7 +3319,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void openChallengeMenu(Player p, boolean weekly) {
         List<Challenge> challenges = weekly ? weeklyChallenges() : specificChallenges();
         String title = weekly ? WEEKLY_MONEY_MISSIONS : SPECIFIC_MISSIONS;
-        Inventory inv = Bukkit.createInventory(null, 36, title);
+        Inventory inv = createMenuInventory( 36, title);
         int[] slots = weekly ? new int[]{10, 12, 14, 16} : new int[]{11, 13, 15};
         for (int i = 0; i < challenges.size(); i++) {
             Challenge c = challenges.get(i); String path = weekly ? weeklyPath(p, c.id()) : specificPath(p, c.id());
@@ -3413,7 +3413,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openRankingsMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, RANKINGS_MENU);
+        Inventory inv = createMenuInventory( 54, RANKINGS_MENU);
         inv.setItem(4, button(Material.IRON_SWORD, "§c§lTOP 10 KILLS"));
         inv.setItem(22, button(Material.GOLD_INGOT, "§e§lTOP 10 MONEY"));
         ConfigurationSection section = getConfig().getConfigurationSection("players");
@@ -3512,7 +3512,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openContractMenu(Player p) {
         ensureDailyContracts(p);
-        Inventory inv = Bukkit.createInventory(null, 27, CONTRACT_MENU);
+        Inventory inv = createMenuInventory( 27, CONTRACT_MENU);
         int[] slots = {10, 13, 16};
         List<DailyContract> contracts = dailyContracts();
         for (int i = 0; i < contracts.size(); i++) {
@@ -3535,7 +3535,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openBountyMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, BOUNTY_MENU);
+        Inventory inv = createMenuInventory( 54, BOUNTY_MENU);
         ConfigurationSection section = getConfig().getConfigurationSection("bounties");
         List<String> targets = section == null ? new ArrayList<>() : new ArrayList<>(section.getKeys(false));
         targets.sort(Comparator.comparingDouble((String uuid) -> getConfig().getDouble("bounties." + uuid + ".reward")).reversed());
@@ -3554,7 +3554,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openBountyTargetMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, BOUNTY_TARGET_MENU);
+        Inventory inv = createMenuInventory( 54, BOUNTY_TARGET_MENU);
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream().filter(x -> !x.equals(p)).sorted(Comparator.comparing(Player::getName)).toList()) {
             if (slot >= 45) break;
@@ -3564,7 +3564,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openBountyAmountMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, BOUNTY_AMOUNT_MENU);
+        Inventory inv = createMenuInventory( 27, BOUNTY_AMOUNT_MENU);
         double[] amounts = {100, 250, 500, 1000, 2500, 5000};
         int[] slots = {10, 11, 12, 13, 14, 15};
         for (int i = 0; i < amounts.length; i++) inv.setItem(slots[i], button(Material.GOLD_INGOT, "§eVALOR: " + (long) amounts[i]));
@@ -3834,7 +3834,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         event.setCancelled(true);
         Player p = event.getPlayer();
         if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
-        Inventory inv = Bukkit.createInventory(null, 27, "§4§lPAINEL ADMIN");
+        Inventory inv = createMenuInventory( 27, "§4§lPAINEL ADMIN");
         inv.setItem(10, button(Material.IRON_AXE, "§cBANIR JOGADOR"));
         inv.setItem(12, button(Material.PLAYER_HEAD, "§eJOGADORES ONLINE: " + Bukkit.getOnlinePlayers().size()));
         inv.setItem(14, button(Material.FIREWORK_ROCKET, "§6CONFIGURAR EVENTOS"));
@@ -3992,7 +3992,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 msg(p, "§eDigite no chat o nome do evento personalizado (máximo 32 caracteres).");
                 msg(p, "§7Digite §ccancelar §7para desistir.");
             } else if (event.getSlot() == 12) {
-                Inventory presets = Bukkit.createInventory(null, 27, "MODELOS DE EVENTO");
+                Inventory presets = createMenuInventory( 27, "MODELOS DE EVENTO");
                 presets.setItem(10, button(Material.TNT, "§c§lRAID"));
                 presets.setItem(11, button(Material.IRON_SWORD, "§6§lPVP"));
                 presets.setItem(12, button(Material.CHEST, "§e§lCAÇA AO TESOURO"));
@@ -4023,7 +4023,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
 
     private void openAdminResetConfirm(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, "CONFIRMAR RESET");
+        Inventory inv = createMenuInventory( 27, "CONFIRMAR RESET");
         inv.setItem(11, button(Material.LIME_WOOL, "§a§lCONFIRMAR RESET"));
         inv.setItem(13, button(Material.BARRIER, "§cApaga dados de jogadores"));
         inv.setItem(15, button(Material.RED_WOOL, "§c§lCANCELAR"));
@@ -4032,7 +4032,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     private void openAdminStatTargetMenu(Player p) {
         if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) return;
-        Inventory inv = Bukkit.createInventory(null, 54, "ZERAR DADOS DE JOGADOR");
+        Inventory inv = createMenuInventory( 54, "ZERAR DADOS DE JOGADOR");
         Map<Integer, UUID> targets = new HashMap<>();
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream().sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
@@ -4047,7 +4047,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminStatChoiceMenu(Player p, Player target) {
-        Inventory inv = Bukkit.createInventory(null, 27, "ZERAR KILLS / DINHEIRO");
+        Inventory inv = createMenuInventory( 27, "ZERAR KILLS / DINHEIRO");
         inv.setItem(4, playerHead(target, "§e" + target.getName()));
         inv.setItem(11, button(Material.IRON_SWORD, "§cZERAR KILLS"));
         inv.setItem(15, button(Material.GOLD_INGOT, "§6ZERAR DINHEIRO"));
@@ -4060,7 +4060,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         entries.sort(Comparator.comparing(org.bukkit.BanEntry::getTarget, String.CASE_INSENSITIVE_ORDER));
         int maxPage = Math.max(0, (entries.size() - 1) / 45);
         int page = Math.max(0, Math.min(requestedPage, maxPage));
-        Inventory inv = Bukkit.createInventory(null, 54, "JOGADORES BANIDOS");
+        Inventory inv = createMenuInventory( 54, "JOGADORES BANIDOS");
         Map<Integer, String> targets = new HashMap<>();
         int start = page * 45;
         for (int i = start; i < Math.min(entries.size(), start + 45); i++) {
@@ -4084,7 +4084,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminInventoryTargetMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, "GERENCIAR INVENTÁRIOS");
+        Inventory inv = createMenuInventory( 54, "GERENCIAR INVENTÁRIOS");
         List<? extends Player> targets = Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList();
         Map<Integer, UUID> slots = new HashMap<>();
@@ -4099,7 +4099,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminInventoryActionMenu(Player p, Player target) {
-        Inventory inv = Bukkit.createInventory(null, 27, "AÇÕES DE INVENTÁRIO");
+        Inventory inv = createMenuInventory( 27, "AÇÕES DE INVENTÁRIO");
         inv.setItem(4, playerHead(target, "§e" + target.getName()));
         inv.setItem(11, button(Material.CHEST, "§cLIMPAR INVENTÁRIO COMPLETO"));
         inv.setItem(15, button(Material.ENDER_CHEST, "§5LIMPAR ENDER CHEST"));
@@ -4108,7 +4108,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminOptimizerMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, "OTIMIZADOR DO SERVIDOR");
+        Inventory inv = createMenuInventory( 27, "OTIMIZADOR DO SERVIDOR");
         inv.setItem(11, button(Material.COMPARATOR, "§aVER TPS E CHUNKS"));
         inv.setItem(15, button(Material.FEATHER, "§aOTIMIZAÇÃO DE DESEMPENHO"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON));
@@ -4116,7 +4116,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminBanMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, "BANIR JOGADOR");
+        Inventory inv = createMenuInventory( 54, "BANIR JOGADOR");
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers().stream().filter(t -> !t.equals(p)).sorted(Comparator.comparing(Player::getName)).toList()) {
             if (slot >= 45) break;
@@ -4127,7 +4127,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openAdminEventsMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, "ADMIN EVENTOS");
+        Inventory inv = createMenuInventory( 27, "ADMIN EVENTOS");
         inv.setItem(10, button(Material.WRITABLE_BOOK, "§a§lCRIAR EVENTO PERSONALIZADO"));
         inv.setItem(12, button(Material.FIREWORK_ROCKET, "§e§lESCOLHER MODELO PRONTO"));
         inv.setItem(14, button(Material.LIME_DYE, "§a§lINICIAR EVENTO"));
@@ -4158,7 +4158,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openTreasureMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, TREASURE_MENU);
+        Inventory inv = createMenuInventory( 27, TREASURE_MENU);
         inv.setItem(13, button(activeTreasure == null ? Material.BARRIER : Material.CHEST, activeTreasure == null ? "§cNenhum tesouro ativo" : "§a§lTESOURO ESCONDIDO ATIVO"));
         inv.setItem(15, button(Material.PAPER, "§e§lATUALIZAR"));
         inv.setItem(22, button(Material.BARRIER, BACK_BUTTON)); openMenuInventory(p, inv);
