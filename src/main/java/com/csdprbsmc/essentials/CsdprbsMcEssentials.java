@@ -1218,13 +1218,13 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick -1")));
         if (buttons.isEmpty()) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
                 Component.text("Fechar"), Component.text("Fechar formulário"), 150, null));
-        io.papermc.paper.registry.data.dialog.Dialog dialog =
+        io.papermc.paper.dialog.Dialog dialog =
                 io.papermc.paper.dialog.Dialog.create(builder -> builder.empty()
                         .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Component.text(plain(session.title())))
                                 .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
                                         Component.text("Página " + (session.page() + 1) + " • Escolha uma opção"))))
                                 .build())
-                        .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(buttons)));
+                        .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(buttons).build()));
         player.showDialog(dialog);
     }
 
