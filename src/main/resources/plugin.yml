@@ -2,10 +2,14 @@ name: CsdprbsMcEssentials
 version: 2.1.0
 main: com.csdprbsmc.essentials.CsdprbsMcEssentials
 api-version: '26.3'
+softdepend: [floodgate]
 author: CsdprbsMc
 description: Essentials para servidores semi-anarquia
 
 commands:
+  essformclick:
+    description: Ação interna dos formulários
+    usage: /essformclick <slot>
   ess:
   tpa:
   tpahere:
