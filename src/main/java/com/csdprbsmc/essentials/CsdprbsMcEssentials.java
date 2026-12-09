@@ -1115,7 +1115,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 t.equals(plain(SHOP_EXCLUSIVE_MENU)) || t.equals(plain(SHOP_SEARCH_MENU)) ||
                 t.startsWith(plain(SHOP_CATEGORY_PREFIX)) || t.equals(plain(SELL_SELECT)) ||
                 t.equals(plain(SELL_CONFIRM)) || t.equals(plain(SELL_QUANTITY)) ||
-                t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)) ||
+                t.equals(plain(TRADE_MENU)) || t.equals(plain(TRADE_TARGET_MENU)) ||
+                t.equals(plain(TRADE_REQUEST_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)) ||
                 t.equals(plain(AUCTION_MENU)) || t.equals(plain(AUCTION_PRICE_MENU)));
     }
 
