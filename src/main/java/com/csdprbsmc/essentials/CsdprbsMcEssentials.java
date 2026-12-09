@@ -1126,7 +1126,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void openMenuInventory(Player player, Inventory inventory) {
-        String title = inventoryTitles.get(inventory);
+        String title = inventoryTitles.remove(inventory);
         if (title == null || !isFormMenu(title)) {
             player.openInventory(inventory);
             return;
@@ -1145,7 +1145,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (!item.getItemMeta().hasDisplayName()) continue;
             available.add(slot);
         }
-        final int pageSize = 4;
+        final int pageSize = 3;
         int pages = Math.max(1, (int) Math.ceil(available.size() / (double) pageSize));
         int safePage = Math.max(0, Math.min(page, pages - 1));
         int from = safePage * pageSize;
@@ -1236,8 +1236,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (hasNext) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
                 Component.text("Próxima página »"), Component.text("Avançar uma página"), 150,
                 io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick -1")));
-        if (buttons.isEmpty()) buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
-                Component.text("Fechar"), Component.text("Fechar formulário"), 150, null));
+        buttons.add(io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("Fechar"), Component.text("Fechar formulário"), 150,
+                io.papermc.paper.registry.data.dialog.action.DialogAction.commandTemplate("/essformclick -3")));
         io.papermc.paper.dialog.Dialog dialog =
                 io.papermc.paper.dialog.Dialog.create(builder -> builder.empty()
                         .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Component.text(plain(session.title())))
@@ -1258,17 +1259,25 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             showFormMenuPage(player, session, session.page() + (action == -1 ? 1 : -1));
             return;
         }
+        if (!session.slots().contains(action)) return;
         ItemStack selected = session.inventory().getItem(action);
-        if (selected == null) return;
+        if (selected == null || selected.getType().isAir()) return;
+        formMenuSessions.remove(player.getUniqueId(), session);
         handleMenuClick(player, session.title(), selected, action, false, false);
     }
 
     private void handleFormClickCommand(Player player, String[] args) {
-        if (args.length != 1) return;
+        if (player == null || !player.isOnline() || args.length != 1) return;
         FormMenuSession session = formMenuSessions.get(player.getUniqueId());
         if (session == null) return;
         int action;
         try { action = Integer.parseInt(args[0]); } catch (NumberFormatException ignored) { return; }
+        if (action == -1 || action == -2 || action == -3) {
+            if (action == -1 && session.page() >= 1000) return;
+            dispatchFormMenuAction(player, session, action);
+            return;
+        }
+        if (!session.slots().contains(action)) return;
         dispatchFormMenuAction(player, session, action);
     }
 
