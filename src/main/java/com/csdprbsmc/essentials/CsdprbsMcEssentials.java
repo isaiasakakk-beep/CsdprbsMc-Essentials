@@ -1155,9 +1155,22 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         FormMenuSession session = new FormMenuSession(original.inventory(), original.title(), safePage, visible);
         formMenuSessions.put(player.getUniqueId(), session);
         if (isFloodgatePlayer(player)) {
-            if (showBedrockForm(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0)) return;
+            boolean sent = showBedrockForm(player, session,
+                    available.size() > (safePage + 1) * pageSize, safePage > 0);
+            if (sent) return;
+            msg(player, "§cNão foi possível enviar o formulário Bedrock. Verifique se Floodgate está ativo e atualizado.");
+            getLogger().severe("Falha ao enviar formulário Bedrock para " + player.getName()
+                    + ". Confira se floodgate está carregado e se a API Cumulus está disponível.");
+            return;
         }
-        showJavaDialog(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0);
+        try {
+            showJavaDialog(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0);
+        } catch (Throwable ex) {
+            formMenuSessions.remove(player.getUniqueId());
+            msg(player, "§cNão foi possível abrir o formulário Java. Avise a administração e confira o console.");
+            getLogger().severe("Falha ao abrir formulário Java para " + player.getName() + ": " + ex);
+            ex.printStackTrace();
+        }
     }
 
     private void openTextPrompt(Player player, String kind, String title, String label, int maxLength) {
@@ -1312,7 +1325,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 try {
                     int button = ((Number) response.getClass().getMethod("clickedButtonId").invoke(response)).intValue();
                     if (button >= 0 && button < responseActions.size()) {
-                        dispatchFormMenuAction(player, session, responseActions.get(button));
+                        int action = responseActions.get(button);
+                        Bukkit.getScheduler().runTask(this, () -> {
+                            if (player.isOnline()) dispatchFormMenuAction(player, session, action);
+                        });
                     }
                 } catch (Throwable ex) {
                     getLogger().warning("Não foi possível ler resposta de formulário Bedrock: " + ex.getMessage());
@@ -1327,7 +1343,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             send.invoke(api, player.getUniqueId(), form);
             return true;
         } catch (Throwable ex) {
-            getLogger().warning("Floodgate Forms indisponível; usando interface alternativa: " + ex.getMessage());
+            getLogger().severe("Floodgate Forms falhou: " + ex);
+            ex.printStackTrace();
             return false;
         }
     }
@@ -1359,6 +1376,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                                 .build())
                         .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(buttons).build()));
         player.showDialog(dialog);
+        getLogger().info("Formulário Java aberto para " + player.getName() + " (" + plain(session.title()) + ").");
     }
 
     private void dispatchFormMenuAction(Player player, FormMenuSession session, int action) {
