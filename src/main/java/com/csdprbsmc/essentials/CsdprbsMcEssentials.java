@@ -1116,8 +1116,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 t.startsWith(plain(SHOP_CATEGORY_PREFIX)) || t.equals(plain(SELL_SELECT)) ||
                 t.equals(plain(SELL_CONFIRM)) || t.equals(plain(SELL_QUANTITY)) ||
                 t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)) ||
-                t.equals(plain(AUCTION_MENU)) || t.equals(plain(AUCTION_PRICE_MENU)) ||
-                );
+                t.equals(plain(AUCTION_MENU)) || t.equals(plain(AUCTION_PRICE_MENU)));
     }
 
     private void openMenuInventory(Player player, Inventory inventory) {
