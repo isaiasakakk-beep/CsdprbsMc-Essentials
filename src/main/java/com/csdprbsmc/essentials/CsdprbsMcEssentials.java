@@ -1197,28 +1197,29 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private boolean showBedrockTextPrompt(Player player, String title, String label, int maxLength) {
         try {
             Class<?> formClass = Class.forName("org.geysermc.cumulus.form.CustomForm");
+            Class<?> builderType = Class.forName("org.geysermc.cumulus.form.CustomForm$Builder");
             Object builder = formClass.getMethod("builder").invoke(null);
-            builder = builder.getClass().getMethod("title", String.class).invoke(builder, title);
-            builder = builder.getClass().getMethod("input", String.class, String.class, String.class)
+            builder = builderType.getMethod("title", String.class).invoke(builder, title);
+            builder = builderType.getMethod("input", String.class, String.class, String.class)
                     .invoke(builder, label, "Digite aqui", "");
             java.util.function.Consumer<Object> handler = response -> {
                 try {
-                    String value = String.valueOf(response.getClass().getMethod("next").invoke(response));
+                    Class<?> responseType = Class.forName("org.geysermc.cumulus.response.CustomFormResponse");
+                    String value = (String) responseType.getMethod("asInput").invoke(response);
                     Bukkit.getScheduler().runTask(this, () -> handleTextPrompt(player, value));
                 } catch (Throwable ex) {
-                    getLogger().warning("Falha ao ler formulário Bedrock: " + ex.getMessage());
+                    getLogger().severe("Falha ao ler formulário de texto Bedrock: " + ex);
+                    ex.printStackTrace();
                 }
             };
-            builder = builder.getClass().getMethod("validResultHandler", java.util.function.Consumer.class).invoke(builder, handler);
-            Object form = builder.getClass().getMethod("build").invoke(builder);
+            builder = builderType.getMethod("validResultHandler", java.util.function.Consumer.class).invoke(builder, handler);
+            Object form = builderType.getMethod("build").invoke(builder);
             Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object api = apiClass.getMethod("getInstance").invoke(null);
-            java.lang.reflect.Method send = java.util.Arrays.stream(apiClass.getMethods())
-                    .filter(m -> m.getName().equals("sendForm") && m.getParameterCount() == 2 &&
-                            m.getParameterTypes()[0] == UUID.class && m.getParameterTypes()[1].isAssignableFrom(form.getClass()))
-                    .findFirst().orElseThrow();
-            send.invoke(api, player.getUniqueId(), form);
-            return true;
+            java.lang.reflect.Method send = apiClass.getMethod("sendForm", UUID.class,
+                    Class.forName("org.geysermc.cumulus.form.Form"));
+            Object result = send.invoke(api, player.getUniqueId(), form);
+            return !(result instanceof Boolean sent) || sent;
         } catch (Throwable ex) {
             getLogger().warning("Floodgate CustomForm indisponível: " + ex.getMessage());
             return false;
@@ -1298,32 +1299,36 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object api = apiClass.getMethod("getInstance").invoke(null);
             Class<?> formClass = Class.forName("org.geysermc.cumulus.form.SimpleForm");
+            Class<?> builderType = Class.forName("org.geysermc.cumulus.form.SimpleForm$Builder");
             Object builder = formClass.getMethod("builder").invoke(null);
-            builder = builder.getClass().getMethod("title", String.class).invoke(builder, plain(session.title()));
-            String content = "Página " + (session.page() + 1) + " • Escolha uma opção";
-            builder = builder.getClass().getMethod("content", String.class).invoke(builder, content);
+            builder = builderType.getMethod("title", String.class).invoke(builder, plain(session.title()));
+            builder = builderType.getMethod("content", String.class)
+                    .invoke(builder, "Página " + (session.page() + 1) + " • Escolha uma opção");
             List<Integer> actions = new ArrayList<>();
             for (int slot : session.slots()) {
                 ItemStack item = session.inventory().getItem(slot);
+                if (item == null || item.getType().isAir() || !item.hasItemMeta()
+                        || !item.getItemMeta().hasDisplayName()) continue;
                 String label = plain(item.getItemMeta().getDisplayName());
                 if (item.getAmount() > 1) label += " x" + item.getAmount();
-                builder = builder.getClass().getMethod("button", String.class).invoke(builder, label);
+                builder = builderType.getMethod("button", String.class).invoke(builder, label);
                 actions.add(slot);
             }
             if (hasPrevious) {
-                builder = builder.getClass().getMethod("button", String.class).invoke(builder, "« Página anterior");
+                builder = builderType.getMethod("button", String.class).invoke(builder, "« Página anterior");
                 actions.add(-2);
             }
             if (hasNext) {
-                builder = builder.getClass().getMethod("button", String.class).invoke(builder, "Próxima página »");
+                builder = builderType.getMethod("button", String.class).invoke(builder, "Próxima página »");
                 actions.add(-1);
             }
-            builder = builder.getClass().getMethod("button", String.class).invoke(builder, "Fechar");
+            builder = builderType.getMethod("button", String.class).invoke(builder, "Fechar");
             actions.add(-3);
             final List<Integer> responseActions = List.copyOf(actions);
             java.util.function.Consumer<Object> handler = response -> {
                 try {
-                    int button = ((Number) response.getClass().getMethod("clickedButtonId").invoke(response)).intValue();
+                    Class<?> responseType = Class.forName("org.geysermc.cumulus.response.SimpleFormResponse");
+                    int button = ((Number) responseType.getMethod("clickedButtonId").invoke(response)).intValue();
                     if (button >= 0 && button < responseActions.size()) {
                         int action = responseActions.get(button);
                         Bukkit.getScheduler().runTask(this, () -> {
@@ -1331,19 +1336,25 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                         });
                     }
                 } catch (Throwable ex) {
-                    getLogger().warning("Não foi possível ler resposta de formulário Bedrock: " + ex.getMessage());
+                    getLogger().severe("Falha ao processar resposta SimpleForm: " + ex);
+                    ex.printStackTrace();
                 }
             };
-            builder = builder.getClass().getMethod("validResultHandler", java.util.function.Consumer.class).invoke(builder, handler);
-            Object form = builder.getClass().getMethod("build").invoke(builder);
-            java.lang.reflect.Method send = java.util.Arrays.stream(apiClass.getMethods())
-                    .filter(m -> m.getName().equals("sendForm") && m.getParameterCount() == 2 &&
-                            m.getParameterTypes()[0] == UUID.class && m.getParameterTypes()[1].isAssignableFrom(form.getClass()))
-                    .findFirst().orElseThrow();
-            send.invoke(api, player.getUniqueId(), form);
+            builder = builderType.getMethod("validResultHandler", java.util.function.Consumer.class)
+                    .invoke(builder, handler);
+            Object form = builderType.getMethod("build").invoke(builder);
+            java.lang.reflect.Method send = apiClass.getMethod("sendForm", UUID.class,
+                    Class.forName("org.geysermc.cumulus.form.Form"));
+            Object result = send.invoke(api, player.getUniqueId(), form);
+            if (result instanceof Boolean sent && !sent) {
+                getLogger().severe("Floodgate recusou o formulário Bedrock para " + player.getName());
+                return false;
+            }
+            getLogger().info("Formulário Bedrock enviado para " + player.getName()
+                    + " (" + plain(session.title()) + ").");
             return true;
         } catch (Throwable ex) {
-            getLogger().severe("Floodgate Forms falhou: " + ex);
+            getLogger().severe("Falha ao montar/enviar formulário Bedrock para " + player.getName() + ": " + ex);
             ex.printStackTrace();
             return false;
         }
