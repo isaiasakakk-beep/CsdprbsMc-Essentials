@@ -1117,12 +1117,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 t.equals(plain(SELL_CONFIRM)) || t.equals(plain(SELL_QUANTITY)) ||
                 t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)) ||
                 t.equals(plain(AUCTION_MENU)) || t.equals(plain(AUCTION_PRICE_MENU)) ||
-                t.equals("PAINEL ADMIN") || t.equals("BANIR JOGADOR") ||
-                t.equals("ADMIN EVENTOS") || t.equals("MODELOS DE EVENTO") ||
-                t.equals("CONFIRMAR RESET") || t.equals("JOGADORES BANIDOS") ||
-                t.equals("ZERAR DADOS DE JOGADOR") || t.equals("ZERAR KILLS / DINHEIRO") ||
-                t.equals("GERENCIAR INVENTÁRIOS") || t.equals("AÇÕES DE INVENTÁRIO") ||
-                t.equals("OTIMIZADOR DO SERVIDOR"));
+                );
     }
 
     private void openMenuInventory(Player player, Inventory inventory) {
@@ -1357,6 +1352,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private void handleMenuClick(Player p, String rawTitle, ItemStack item, int slot,
                                  boolean rightClick, boolean shiftClick) {
         String title = plain(rawTitle);
+        if (isAdminPanelTitle(title)) {
+            handleAdminPanelAction(p, title, item, slot);
+            return;
+        }
         boolean managed = title.equals(plain(AUCTION_MENU)) || title.equals(plain(SHOP_SEARCH_MENU)) || title.equals(plain(SELL_SELECT)) || title.equals(plain(SELL_CONFIRM)) || title.equals(plain(SELL_QUANTITY))
                 || title.equals(plain(CLAN_COLORS)) || title.equals(plain(MISSIONS)) || title.equals(plain(WEEKLY_MISSIONS)) || title.equals(plain(SPECIFIC_MISSIONS))
                 || title.equals(plain(MENU)) || title.equals(plain(TRADE_TARGET_MENU)) || title.equals(plain(TRADE_REQUEST_MENU))
@@ -3876,60 +3875,70 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         openMenuInventory(p, inv);
     }
 
+    private boolean isAdminPanelTitle(String title) {
+        return title.equals("PAINEL ADMIN") || title.equals("ZERAR DADOS DE JOGADOR")
+                || title.equals("ZERAR KILLS / DINHEIRO") || title.equals("BANIR JOGADOR")
+                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS")
+                || title.equals("MODELOS DE EVENTO") || title.equals("JOGADORES BANIDOS")
+                || title.equals("GERENCIAR INVENTÁRIOS") || title.equals("AÇÕES DE INVENTÁRIO")
+                || title.equals("OTIMIZADOR DO SERVIDOR");
+    }
+
     @EventHandler
     public void adminPanelClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         String title = plain(event.getView().getTitle());
-        if (title.equals("PAINEL ADMIN") || title.equals("ZERAR DADOS DE JOGADOR")
-                || title.equals("ZERAR KILLS / DINHEIRO") || title.equals("BANIR JOGADOR")
-                || title.equals("CONFIRMAR RESET") || title.equals("ADMIN EVENTOS") || title.equals("MODELOS DE EVENTO")
-                || title.equals("JOGADORES BANIDOS") || title.equals("GERENCIAR INVENTÁRIOS")
-                || title.equals("AÇÕES DE INVENTÁRIO") || title.equals("OTIMIZADOR DO SERVIDOR")) {
-            if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) {
-                event.setCancelled(true);
-                p.closeInventory();
-                msg(p, "Você não tem permissão.");
-                return;
-            }
+        if (!isAdminPanelTitle(title)) return;
+        event.setCancelled(true);
+        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+        handleAdminPanelAction(p, title, event.getCurrentItem(), event.getSlot());
+    }
+
+    private void handleAdminPanelAction(Player p, String title, ItemStack item, int slot) {
+        if (!isAdminPanelTitle(title)) return;
+        if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) {
+            msg(p, "Você não tem permissão.");
+            p.closeInventory();
+            return;
         }
         if (title.equals("PAINEL ADMIN")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 10) openAdminBanMenu(p);
-            if (event.getSlot() == 12) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
-            if (event.getSlot() == 14) openAdminEventsMenu(p);
-            if (event.getSlot() == 16) openAdminResetConfirm(p);
-            if (event.getSlot() == 20) openTagAdminTargetMenu(p);
-            if (event.getSlot() == 22) openAdminStatTargetMenu(p);
-            if (event.getSlot() == 24) openAdminUnbanMenu(p, 0);
-            if (event.getSlot() == 25) openAdminInventoryTargetMenu(p);
-            if (event.getSlot() == 26) openAdminOptimizerMenu(p);
+            
+            if (slot == 10) openAdminBanMenu(p);
+            if (slot == 12) msg(p, "Jogadores online: " + Bukkit.getOnlinePlayers().size());
+            if (slot == 14) openAdminEventsMenu(p);
+            if (slot == 16) openAdminResetConfirm(p);
+            if (slot == 20) openTagAdminTargetMenu(p);
+            if (slot == 22) openAdminStatTargetMenu(p);
+            if (slot == 24) openAdminUnbanMenu(p, 0);
+            if (slot == 25) openAdminInventoryTargetMenu(p);
+            if (slot == 26) openAdminOptimizerMenu(p);
         } else if (title.equals("OTIMIZADOR DO SERVIDOR")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 22) { p.closeInventory(); return; }
-            if (event.getSlot() == 11) {
+            
+            if (slot == 22) { p.closeInventory(); return; }
+            if (slot == 11) {
                 double[] tps = Bukkit.getServer().getTPS();
                 int loadedChunks = 0;
                 for (World world : Bukkit.getWorlds()) loadedChunks += world.getLoadedChunks().length;
                 msg(p, "§aTPS (1m/5m/15m): §f" + String.format(Locale.US, "%.2f / %.2f / %.2f", tps[0], tps[1], tps[2]));
                 msg(p, "§aChunks carregados: §f" + loadedChunks);
-            } else if (event.getSlot() == 15) {
+            } else if (slot == 15) {
                 msg(p, "§aNenhuma limpeza automática de entidades está ativa.");
             }
         } else if (title.equals("GERENCIAR INVENTÁRIOS")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 49) { p.closeInventory(); return; }
-            UUID targetId = adminInventoryTargetSlots.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            
+            if (slot == 49) { p.closeInventory(); return; }
+            UUID targetId = adminInventoryTargetSlots.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target == null || target.equals(p)) { msg(p, "Jogador indisponível."); openAdminInventoryTargetMenu(p); return; }
             adminInventoryTargets.put(p.getUniqueId(), targetId);
             openAdminInventoryActionMenu(p, target);
         } else if (title.equals("AÇÕES DE INVENTÁRIO")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 22) { openAdminInventoryTargetMenu(p); return; }
+            
+            if (slot == 22) { openAdminInventoryTargetMenu(p); return; }
             UUID targetId = adminInventoryTargets.get(p.getUniqueId());
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target == null) { msg(p, "Jogador não está mais online."); openAdminInventoryTargetMenu(p); return; }
-            if (event.getSlot() == 11) {
+            if (slot == 11) {
                 target.getInventory().clear();
                 target.getInventory().setArmorContents(new ItemStack[4]);
                 target.getInventory().setItemInOffHand(null);
@@ -3938,44 +3947,44 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 target.updateInventory();
                 msg(p, "Inventário, armadura e mão secundária de " + target.getName() + " foram limpos.");
                 msg(target, "§cSeu inventário foi limpo pela administração.");
-            } else if (event.getSlot() == 15) {
+            } else if (slot == 15) {
                 target.getEnderChest().clear();
                 msg(p, "Ender Chest de " + target.getName() + " foi limpo.");
                 msg(target, "§cSeu Ender Chest foi limpo pela administração.");
             } else return;
             p.closeInventory();
         } else if (title.equals("JOGADORES BANIDOS")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 49) { p.closeInventory(); return; }
-            if (event.getSlot() == 48) { openAdminUnbanMenu(p, Math.max(0, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) - 1)); return; }
-            if (event.getSlot() == 50) { openAdminUnbanMenu(p, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) + 1); return; }
-            String bannedName = adminUnbanTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            
+            if (slot == 49) { p.closeInventory(); return; }
+            if (slot == 48) { openAdminUnbanMenu(p, Math.max(0, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) - 1)); return; }
+            if (slot == 50) { openAdminUnbanMenu(p, adminUnbanPages.getOrDefault(p.getUniqueId(), 0) + 1); return; }
+            String bannedName = adminUnbanTargets.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             if (bannedName == null) return;
             Bukkit.getBanList(BanList.Type.NAME).pardon(bannedName);
             msg(p, "§a" + bannedName + " foi desbanido.");
             openAdminUnbanMenu(p, adminUnbanPages.getOrDefault(p.getUniqueId(), 0));
         } else if (title.equals("ZERAR DADOS DE JOGADOR")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 49) { p.closeInventory(); return; }
-            UUID targetId = adminStatMenuTargets.getOrDefault(p.getUniqueId(), Map.of()).get(event.getSlot());
+            
+            if (slot == 49) { p.closeInventory(); return; }
+            UUID targetId = adminStatMenuTargets.getOrDefault(p.getUniqueId(), Map.of()).get(slot);
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
             if (target == null) { msg(p, "Jogador não está mais online."); openAdminStatTargetMenu(p); return; }
             adminStatTargets.put(p.getUniqueId(), targetId);
             openAdminStatChoiceMenu(p, target);
         } else if (title.equals("ZERAR KILLS / DINHEIRO")) {
-            event.setCancelled(true);
+            
             UUID targetId = adminStatTargets.get(p.getUniqueId());
             Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
-            if (event.getSlot() == 22) { openAdminStatTargetMenu(p); return; }
+            if (slot == 22) { openAdminStatTargetMenu(p); return; }
             if (target == null) { msg(p, "Jogador não está mais online."); openAdminStatTargetMenu(p); return; }
             String base = "players." + targetId;
-            if (event.getSlot() == 11) {
+            if (slot == 11) {
                 getConfig().set(base + ".kills", 0);
                 getConfig().set(base + ".killStreak", 0);
                 killStreaks.put(targetId, 0);
                 msg(p, "Kills de " + target.getName() + " foram zeradas.");
                 msg(target, "§eSua quantidade de kills foi zerada pela administração.");
-            } else if (event.getSlot() == 15) {
+            } else if (slot == 15) {
                 getConfig().set(base + ".money", 0.0);
                 msg(p, "Dinheiro de " + target.getName() + " foi zerado.");
                 msg(target, "§eSeu dinheiro foi zerado pela administração.");
@@ -3985,9 +3994,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             refreshNpcHolograms();
             openAdminStatTargetMenu(p);
         } else if (title.equals("BANIR JOGADOR")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 49) { p.closeInventory(); return; }
-            ItemStack clicked = event.getCurrentItem();
+            
+            if (slot == 49) { p.closeInventory(); return; }
+            ItemStack clicked = item;
             if (clicked == null || !clicked.hasItemMeta() || !clicked.getItemMeta().hasDisplayName()) return;
             String targetName = plain(clicked.getItemMeta().getDisplayName());
             Player target = Bukkit.getPlayerExact(targetName);
@@ -3997,30 +4006,30 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             msg(p, target.getName() + " foi banido.");
             p.closeInventory();
         } else if (title.equals("CONFIRMAR RESET")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 11) { resetPlayerData(p); p.closeInventory(); }
-            else if (event.getSlot() == 15) { p.closeInventory(); msg(p, "Reset cancelado."); }
+            
+            if (slot == 11) { resetPlayerData(p); p.closeInventory(); }
+            else if (slot == 15) { p.closeInventory(); msg(p, "Reset cancelado."); }
         } else if (title.equals("MODELOS DE EVENTO")) {
-            event.setCancelled(true);
+            
             String[] presets = {"RAID", "PVP", "CAÇA AO TESOURO", "TORNEIO"};
-            if (event.getSlot() >= 10 && event.getSlot() <= 13) {
-                String selected = presets[event.getSlot() - 10];
+            if (slot >= 10 && slot <= 13) {
+                String selected = presets[slot - 10];
                 getConfig().set("admin-event.name", selected);
                 getConfig().set("admin-event.mode", selected);
                 getConfig().set("admin-event.active", false);
                 saveConfig();
                 msg(p, "§aModelo §f" + selected + " §aselecionado. Use INICIAR EVENTO para anunciar.");
                 openAdminEventsMenu(p);
-            } else if (event.getSlot() == 22) openAdminEventsMenu(p);
+            } else if (slot == 22) openAdminEventsMenu(p);
         } else if (title.equals("ADMIN EVENTOS")) {
-            event.setCancelled(true);
-            if (event.getSlot() == 22) { p.closeInventory(); return; }
-            if (event.getSlot() == 10) {
+            
+            if (slot == 22) { p.closeInventory(); return; }
+            if (slot == 10) {
                 pendingAdminEventName.add(p.getUniqueId());
                 p.closeInventory();
                 msg(p, "§eDigite no chat o nome do evento personalizado (máximo 32 caracteres).");
                 msg(p, "§7Digite §ccancelar §7para desistir.");
-            } else if (event.getSlot() == 12) {
+            } else if (slot == 12) {
                 Inventory presets = createMenuInventory( 27, "MODELOS DE EVENTO");
                 presets.setItem(10, button(Material.TNT, "§c§lRAID"));
                 presets.setItem(11, button(Material.IRON_SWORD, "§6§lPVP"));
@@ -4028,17 +4037,17 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 presets.setItem(13, button(Material.GOLD_INGOT, "§b§lTORNEIO"));
                 presets.setItem(22, button(Material.BARRIER, BACK_BUTTON));
                 openMenuInventory(p, presets);
-            } else if (event.getSlot() == 14) {
+            } else if (slot == 14) {
                 String activeName = getConfig().getString("admin-event.name", "Evento personalizado");
                 startAdminEventCountdown(activeName);
                 p.closeInventory();
-            } else if (event.getSlot() == 15) {
+            } else if (slot == 15) {
                 String active = getConfig().getString("admin-event.name", "evento");
                 getConfig().set("admin-event.active", false);
                 saveConfig();
                 Bukkit.broadcastMessage("§eO evento " + active + " foi encerrado pela administração.");
                 p.closeInventory();
-            } else if (event.getSlot() == 17) {
+            } else if (slot == 17) {
                 if (!getConfig().getBoolean("admin-event.active", false)) {
                     msg(p, "§cNão há evento ativo para anunciar.");
                 } else {
@@ -4049,7 +4058,6 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             }
         }
     }
-
 
     private void openAdminResetConfirm(Player p) {
         Inventory inv = createMenuInventory( 27, "CONFIRMAR RESET");
