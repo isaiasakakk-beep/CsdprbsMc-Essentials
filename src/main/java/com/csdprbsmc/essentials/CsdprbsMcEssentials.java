@@ -6,6 +6,11 @@ import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import io.papermc.paper.connection.PlayerGameConnection;
+import io.papermc.paper.dialog.DialogResponseView;
+import net.kyori.adventure.key.Key;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import org.bukkit.*;
 import org.bukkit.command.*;
@@ -59,6 +64,8 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private final Map<UUID, String> pendingClanColorPart = new HashMap<>();
     private final Set<UUID> pendingClanRename = ConcurrentHashMap.newKeySet();
     private final Set<UUID> pendingAdminEventName = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, String> pendingFormText = new ConcurrentHashMap<>();
+    private static final String FORM_TEXT_ACTION = "csdprbsmc:form_text_submit";
     private static final String SELL_SELECT = "§8§lSELECIONE O ITEM PARA VENDER";
     private static final String SELL_CONFIRM = "§8§lCONFIRMAR VENDA";
     private static final String SELL_QUANTITY = "§8§lESCOLHA A QUANTIDADE";
@@ -1153,6 +1160,118 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         showJavaDialog(player, session, available.size() > (safePage + 1) * pageSize, safePage > 0);
     }
 
+    private void openTextPrompt(Player player, String kind, String title, String label, int maxLength) {
+        pendingFormText.put(player.getUniqueId(), kind);
+        if (isFloodgatePlayer(player) && showBedrockTextPrompt(player, title, label, maxLength)) return;
+        try {
+            Dialog dialog = Dialog.create(builder -> builder.empty()
+                    .base(DialogBase.builder(Component.text(title))
+                            .inputs(List.of(DialogInput.text("value", Component.text(label))
+                                    .width(300).maxLength(maxLength).build()))
+                            .build())
+                    .type(DialogType.confirmation(
+                            ActionButton.create(Component.text("Confirmar"), Component.text("Salvar"), 150,
+                                    DialogAction.customClick(Key.key(FORM_TEXT_ACTION), null)),
+                            ActionButton.create(Component.text("Cancelar"), Component.text("Fechar sem salvar"), 150, null))));
+            player.showDialog(dialog);
+        } catch (Throwable ex) {
+            pendingFormText.remove(player.getUniqueId());
+            msg(player, "§cNão foi possível abrir o formulário. Atualize o Paper para 26.3.");
+            getLogger().warning("Falha ao abrir formulário de texto: " + ex.getMessage());
+        }
+    }
+
+    private boolean showBedrockTextPrompt(Player player, String title, String label, int maxLength) {
+        try {
+            Class<?> formClass = Class.forName("org.geysermc.cumulus.form.CustomForm");
+            Object builder = formClass.getMethod("builder").invoke(null);
+            builder = builder.getClass().getMethod("title", String.class).invoke(builder, title);
+            builder = builder.getClass().getMethod("input", String.class, String.class, String.class)
+                    .invoke(builder, label, "Digite aqui", "");
+            java.util.function.Consumer<Object> handler = response -> {
+                try {
+                    Object input = response.getClass().getMethod("asInput").invoke(response);
+                    Object values = input.getClass().getMethod("get").invoke(input);
+                    String value = String.valueOf(values.getClass().getMethod("get", int.class).invoke(values, 0));
+                    Bukkit.getScheduler().runTask(this, () -> handleTextPrompt(player, value));
+                } catch (Throwable ex) {
+                    getLogger().warning("Falha ao ler formulário Bedrock: " + ex.getMessage());
+                }
+            };
+            builder = builder.getClass().getMethod("validResultHandler", java.util.function.Consumer.class).invoke(builder, handler);
+            Object form = builder.getClass().getMethod("build").invoke(builder);
+            Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Object api = apiClass.getMethod("getInstance").invoke(null);
+            java.lang.reflect.Method send = java.util.Arrays.stream(apiClass.getMethods())
+                    .filter(m -> m.getName().equals("sendForm") && m.getParameterCount() == 2 &&
+                            m.getParameterTypes()[0] == UUID.class && m.getParameterTypes()[1].isAssignableFrom(form.getClass()))
+                    .findFirst().orElseThrow();
+            send.invoke(api, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable ex) {
+            getLogger().warning("Floodgate CustomForm indisponível: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    @EventHandler
+    public void handlePaperTextForm(PlayerCustomClickEvent event) {
+        if (!event.getIdentifier().equals(Key.key(FORM_TEXT_ACTION))) return;
+        if (!(event.getCommonConnection() instanceof PlayerGameConnection connection)) return;
+        DialogResponseView response = event.getDialogResponseView();
+        if (response == null) return;
+        Player player = connection.getPlayer();
+        String value = response.getText("value");
+        if (value == null) return;
+        handleTextPrompt(player, value);
+    }
+
+    private void handleTextPrompt(Player player, String rawValue) {
+        String kind = pendingFormText.remove(player.getUniqueId());
+        if (kind == null || !player.isOnline()) return;
+        String value = rawValue == null ? "" : rawValue.trim();
+        if (value.equalsIgnoreCase("cancelar") || value.isBlank()) {
+            msg(player, "§7Operação cancelada.");
+            if (kind.equals("event")) openAdminEventsMenu(player);
+            else openClanMenu(player);
+            return;
+        }
+        if (kind.equals("clan")) {
+            String newName = value.toLowerCase(Locale.ROOT);
+            String oldClan = getConfig().getString("players." + id(player) + ".clan");
+            if (oldClan == null || !id(player).equals(getConfig().getString("clans." + oldClan + ".leader"))) {
+                msg(player, "Você não é mais líder desse clan."); return;
+            }
+            if (!newName.matches("[a-z0-9_]{3,16}")) {
+                msg(player, "Nome inválido. Use 3 a 16 letras, números e _."); openClanMenu(player); return;
+            }
+            if (getConfig().contains("clans." + newName)) {
+                msg(player, "Já existe um clan com esse nome."); openClanMenu(player); return;
+            }
+            ConfigurationSection section = getConfig().getConfigurationSection("clans." + oldClan);
+            if (section == null) { msg(player, "Clan não encontrado."); return; }
+            Map<String, Object> data = new HashMap<>(section.getValues(true));
+            getConfig().set("clans." + oldClan, null);
+            for (Map.Entry<String, Object> entry : data.entrySet()) getConfig().set("clans." + newName + "." + entry.getKey(), entry.getValue());
+            for (String member : getConfig().getStringList("clans." + newName + ".members"))
+                getConfig().set("players." + member + ".clan", newName);
+            saveConfig(); refreshPlayerTags(); msg(player, "Clan renomeado para " + newName + "."); openClanMenu(player);
+            return;
+        }
+        if (kind.equals("event")) {
+            if (!player.isOp() && !player.hasPermission("csdprbsmc.admin")) {
+                msg(player, "Você não tem permissão."); return;
+            }
+            if (value.length() > 32) { msg(player, "Nome inválido. Use até 32 caracteres."); openAdminEventsMenu(player); return; }
+            getConfig().set("admin-event.name", value);
+            getConfig().set("admin-event.active", false);
+            getConfig().set("admin-event.mode", "CUSTOM");
+            saveConfig();
+            msg(player, "§aEvento §f" + value + " §acriado. Abra Configurar eventos para ajustar.");
+            openAdminEventsMenu(player);
+        }
+    }
+
     private boolean isFloodgatePlayer(Player player) {
         try {
             Class<?> apiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
@@ -1686,7 +1805,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             else if (name.equals("EDITAR CLAN")) {
                 String clan = getConfig().getString("players." + id(p) + ".clan");
                 if (clan == null || !id(p).equals(getConfig().getString("clans." + clan + ".leader"))) { msg(p, "Somente o líder pode editar o clan."); return; }
-                pendingClanRename.add(p.getUniqueId()); msg(p, "Digite no chat o novo nome do clan (3 a 16 caracteres: letras, números e _).");
+                openTextPrompt(p, "clan", "Editar clan", "Novo nome (3 a 16 caracteres)", 16);
             }
         }
     }
@@ -4025,10 +4144,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             
             if (slot == 22) { p.closeInventory(); return; }
             if (slot == 10) {
-                pendingAdminEventName.add(p.getUniqueId());
-                p.closeInventory();
-                msg(p, "§eDigite no chat o nome do evento personalizado (máximo 32 caracteres).");
-                msg(p, "§7Digite §ccancelar §7para desistir.");
+                openTextPrompt(p, "event", "Criar evento", "Nome do evento (até 32 caracteres)", 32);
             } else if (slot == 12) {
                 Inventory presets = createMenuInventory( 27, "MODELOS DE EVENTO");
                 presets.setItem(10, button(Material.TNT, "§c§lRAID"));
