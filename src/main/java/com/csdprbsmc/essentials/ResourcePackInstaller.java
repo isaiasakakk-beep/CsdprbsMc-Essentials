@@ -30,7 +30,6 @@ public final class ResourcePackInstaller {
             Files.createDirectories(root);
 
             byte[] gem = createGemTexture();
-            byte[] prestige = createPrestigeTexture();
 
             Map<String, byte[]> javaFiles = new LinkedHashMap<>();
             javaFiles.put("pack.mcmeta", bytes(
@@ -40,9 +39,6 @@ public final class ResourcePackInstaller {
             javaFiles.put("assets/csdprbsmc/models/item/gem.json", bytes(
                     "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"csdprbsmc:item/gem\"}}"));
             javaFiles.put("assets/csdprbsmc/textures/item/gem.png", gem);
-            javaFiles.put("assets/csdprbsmc/font/default.json", bytes(
-                    "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"csdprbsmc:font/prestige.png\",\"ascent\":10,\"height\":12,\"chars\":[\"\\uE001\\uE002\\uE003\"]}]}"));
-            javaFiles.put("assets/csdprbsmc/textures/font/prestige.png", prestige);
 
             Path javaZip = root.resolve("CSDPRBS-Java-ResourcePack.zip");
             zip(javaZip, javaFiles);
@@ -212,20 +208,5 @@ public final class ResourcePackInstaller {
         return out.toByteArray();
     }
 
-    private static byte[] createPrestigeTexture() throws IOException {
-        BufferedImage image = new BufferedImage(48, 16, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        Color[] colors = {new Color(255, 190, 40), new Color(210, 220, 230), new Color(190, 105, 65)};
-        for (int i = 0; i < 3; i++) {
-            int x = i * 16;
-            Polygon medal = new Polygon(new int[]{x+8,x+14,x+12,x+8,x+4,x+2}, new int[]{1,6,12,15,12,6}, 6);
-            g.setColor(colors[i]); g.fillPolygon(medal);
-            g.setColor(colors[i].brighter()); g.drawLine(x+8,3,x+8,12);
-            g.setColor(new Color(70, 55, 35)); g.drawPolygon(medal);
-        }
-        g.dispose();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(image, "png", out);
-        return out.toByteArray();
-    }
+
 }
