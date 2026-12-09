@@ -1190,9 +1190,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                     .invoke(builder, label, "Digite aqui", "");
             java.util.function.Consumer<Object> handler = response -> {
                 try {
-                    Object input = response.getClass().getMethod("asInput").invoke(response);
-                    Object values = input.getClass().getMethod("get").invoke(input);
-                    String value = String.valueOf(values.getClass().getMethod("get", int.class).invoke(values, 0));
+                    String value = String.valueOf(response.getClass().getMethod("next").invoke(response));
                     Bukkit.getScheduler().runTask(this, () -> handleTextPrompt(player, value));
                 } catch (Throwable ex) {
                     getLogger().warning("Falha ao ler formulário Bedrock: " + ex.getMessage());
