@@ -435,7 +435,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         });
 
         String[] commands = {
-                "ess", "tpa", "tpahere", "tpaccept", "tpdeny", "procurados", "contratos", "tesouro", "givegemas",
+                "ess", "essformclick", "tpa", "tpahere", "tpaccept", "tpdeny", "procurados", "contratos", "tesouro", "givegemas",
                 "sethome", "home", "delhome",
                 "setwarp", "warp", "delwarp",
                 "clan", "bal", "pay", "shop",
@@ -1102,7 +1102,14 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 t.equals(plain(SHOP_EXCLUSIVE_MENU)) || t.equals(plain(SHOP_SEARCH_MENU)) ||
                 t.startsWith(plain(SHOP_CATEGORY_PREFIX)) || t.equals(plain(SELL_SELECT)) ||
                 t.equals(plain(SELL_CONFIRM)) || t.equals(plain(SELL_QUANTITY)) ||
-                t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)));
+                t.equals(plain(TRADE_MENU)) || t.equals(plain(AUCTION_ITEM_MENU)) ||
+                t.equals(plain(AUCTION_MENU)) || t.equals(plain(AUCTION_PRICE_MENU)) ||
+                t.equals("PAINEL ADMIN") || t.equals("BANIR JOGADOR") ||
+                t.equals("ADMIN EVENTOS") || t.equals("MODELOS DE EVENTO") ||
+                t.equals("CONFIRMAR RESET") || t.equals("JOGADORES BANIDOS") ||
+                t.equals("ZERAR DADOS DE JOGADOR") || t.equals("ZERAR KILLS / DINHEIRO") ||
+                t.equals("GERENCIAR INVENTÁRIOS") || t.equals("AÇÕES DE INVENTÁRIO") ||
+                t.equals("OTIMIZADOR DO SERVIDOR"));
     }
 
     private void openMenuInventory(Player player, Inventory inventory) {
