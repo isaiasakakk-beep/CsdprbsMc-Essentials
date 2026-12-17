@@ -141,7 +141,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             for(int i=0;i<Math.min(8,e.getValue().size());i++) lore.add("§8• §f"+e.getValue().get(i).toLowerCase(Locale.ROOT).replace('_',' '));
             if(e.getValue().size()>8) lore.add("§8... e mais "+(e.getValue().size()-8));
             meta.setLore(lore);item.setItemMeta(meta);inv.setItem(slot,item);slot+=2;
-            if(slot>16) break;
+            if(slot>18) break;
         }
         inv.setItem(22,button(Material.BARRIER,BACK_BUTTON));p.openInventory(inv);
     }
@@ -3204,6 +3204,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     public void missionMobKill(EntityDeathEvent event) {
         Player killer = event.getEntity().getKiller();
         if (killer == null) return;
+        rewardMobKill(event, killer);
         switch (event.getEntityType()) {
             case ZOMBIE -> { addMissionProgress(killer, "zombies", 1); addContractProgress(killer, "zombies", 1); addChallengeProgress(killer, "zombies", 1); progressGemMissions(killer, "zombies", 1); }
             case SKELETON -> { addMissionProgress(killer, "skeletons", 1); progressGemMissions(killer, "skeletons", 1); }
