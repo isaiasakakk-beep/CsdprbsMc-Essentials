@@ -75,6 +75,77 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private static final String CONTRACT_MENU = "§8§lCONTRATOS";
     private static final String TREASURE_MENU = "§8§lTESOUROS";
     private Location activeTreasure;
+
+    private final Map<UUID, Long> botTeleportCooldown = new ConcurrentHashMap<>();
+    private final NamespacedKey proximityBotKey = new NamespacedKey(this, "proximity_bot");
+    private final NamespacedKey proximityBotTargetKey = new NamespacedKey(this, "proximity_bot_target");
+    private static final Map<String, Double> MOB_MONEY = createMobMoney();
+    private static final Map<String, String> MOB_CATEGORIES = createMobCategories();
+
+    private static Map<String, Double> createMobMoney() {
+        Map<String, Double> m = new HashMap<>();
+        putMob(m, 5, "CHICKEN","COD","SALMON","RABBIT","BAT","BEE","PARROT","TROPICAL_FISH","PUFFERFISH","SQUID","GLOW_SQUID");
+        putMob(m, 8, "PIG","SHEEP","COW","MOOSHROOM","GOAT","DONKEY","MULE","LLAMA","TRADER_LLAMA","FOX","CAT","OCELOT","WOLF","TURTLE","DOLPHIN","AXOLOTL","FROG","SNIFFER","CAMEL","ARMADILLO","HORSE");
+        putMob(m, 12, "VILLAGER","WANDERING_TRADER","IRON_GOLEM","SNOW_GOLEM");
+        putMob(m, 15, "ZOMBIE","SKELETON","SPIDER","CAVE_SPIDER","SILVERFISH","ENDERMITE","DROWNED","HUSK","STRAY","ZOMBIE_VILLAGER","ZOMBIFIED_PIGLIN");
+        putMob(m, 22, "CREEPER","SLIME","MAGMA_CUBE","WITCH","PHANTOM","PILLAGER","VINDICATOR","BOGGED","BREEZE");
+        putMob(m, 35, "ENDERMAN","GUARDIAN","HOGLIN","ZOGLIN","PIGLIN","PIGLIN_BRUTE","GHAST","BLAZE");
+        putMob(m, 60, "ELDER_GUARDIAN","SHULKER","RAVAGER","EVOKER","WITHER_SKELETON");
+        putMob(m, 150, "WARDEN");
+        putMob(m, 5000, "WITHER");
+        putMob(m, 10000, "ENDER_DRAGON");
+        return m;
+    }
+    private static void putMob(Map<String, Double> map, double value, String... names) {
+        for (String name : names) map.put(name, value);
+    }
+    private static Map<String, String> createMobCategories() {
+        Map<String, String> m = new LinkedHashMap<>();
+        String[][] groups = {
+            {"PASSIVOS","CHICKEN","COD","SALMON","RABBIT","BAT","BEE","PARROT","TROPICAL_FISH","PUFFERFISH","SQUID","GLOW_SQUID","PIG","SHEEP","COW","MOOSHROOM","GOAT","DONKEY","MULE","LLAMA","TRADER_LLAMA","FOX","CAT","OCELOT","WOLF","TURTLE","DOLPHIN","AXOLOTL","FROG","SNIFFER","CAMEL","ARMADILLO","HORSE"},
+            {"NEUTROS","ENDERMAN","SPIDER","CAVE_SPIDER","BEE","WOLF","IRON_GOLEM","DOLPHIN","LLAMA","PIGLIN"},
+            {"HOSTIS_COMUNS","ZOMBIE","SKELETON","CREEPER","SLIME","MAGMA_CUBE","WITCH","PHANTOM","DROWNED","HUSK","STRAY","ZOMBIE_VILLAGER","ZOMBIFIED_PIGLIN","SILVERFISH","ENDERMITE","BLAZE","GHAST","HOGLIN","ZOGLIN","PILLAGER","VINDICATOR","EVOKER","BOGGED","BREEZE","WITHER_SKELETON","GUARDIAN","SHULKER","RAVAGER","PIGLIN_BRUTE"},
+            {"CHEFES","ELDER_GUARDIAN","WARDEN","WITHER","ENDER_DRAGON"},
+            {"UTILITARIOS","VILLAGER","WANDERING_TRADER","SNOW_GOLEM"}
+        };
+        for (String[] group : groups) for (int i=1;i<group.length;i++) m.put(group[i], group[0]);
+        return m;
+    }
+    private void rewardMobKill(EntityDeathEvent event, Player killer) {
+        String mob = event.getEntityType().name();
+        double cash = MOB_MONEY.getOrDefault(mob, 10.0);
+        if (cash <= 0) return;
+        addMoney(killer, cash);
+        String category = MOB_CATEGORIES.getOrDefault(mob, "OUTROS");
+        double gem = switch (mob) { case "ELDER_GUARDIAN" -> 2; case "WARDEN" -> 4; case "WITHER" -> 8; case "ENDER_DRAGON" -> 15; default -> 0; };
+        if (gem > 0) addGems(killer, gem);
+        String label = mob.toLowerCase(Locale.ROOT).replace('_',' ');
+        msg(killer, "§a+" + String.format(Locale.US,"%.0f",cash) + "$ §7por derrotar §f" + label + " §8(" + category + ")" + (gem > 0 ? " §b+" + (int)gem + " gemas" : ""));
+        getConfig().set("players." + id(killer) + ".mob-kills." + mob, getConfig().getInt("players." + id(killer) + ".mob-kills." + mob) + 1);
+        saveConfig();
+    }
+    private void openMobRewardCategories(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, "§6§lRECOMPENSAS POR MOBS");
+        Map<String,List<String>> groups = new LinkedHashMap<>();
+        for (Map.Entry<String,String> e : MOB_CATEGORIES.entrySet()) groups.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey());
+        Material[] icons = {Material.COOKED_BEEF,Material.SPIDER_EYE,Material.IRON_SWORD,Material.NETHER_STAR,Material.VILLAGER_SPAWN_EGG};
+        int slot=10;
+        for (Map.Entry<String,List<String>> e : groups.entrySet()) {
+            double min=Double.MAX_VALUE,max=0;
+            for(String mob:e.getValue()){double v=MOB_MONEY.getOrDefault(mob,10.0);min=Math.min(min,v);max=Math.max(max,v);}
+            ItemStack item=button(icons[Math.min(slot-10,icons.length-1)], "§e§l"+e.getKey().replace('_',' '));
+            ItemMeta meta=item.getItemMeta();
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Mobs: §f"+e.getValue().size());
+            lore.add("§7Recompensa: §a$"+(int)min+" - $"+(int)max);
+            for(int i=0;i<Math.min(8,e.getValue().size());i++) lore.add("§8• §f"+e.getValue().get(i).toLowerCase(Locale.ROOT).replace('_',' '));
+            if(e.getValue().size()>8) lore.add("§8... e mais "+(e.getValue().size()-8));
+            meta.setLore(lore);item.setItemMeta(meta);inv.setItem(slot,item);slot+=2;
+            if(slot>16) break;
+        }
+        inv.setItem(22,button(Material.BARRIER,BACK_BUTTON));p.openInventory(inv);
+    }
+
     private final Map<UUID, Integer> killStreaks = new ConcurrentHashMap<>();
 
     private NamespacedKey compassKey;
@@ -429,7 +500,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 "sethome", "home", "delhome",
                 "setwarp", "warp", "delwarp",
                 "clan", "bal", "pay", "shop",
-                "topmoney", "topkills", "setmoney", "tagadmin", "reputacao", "bank", "trade", "auction", "shopadmin"
+                "topmoney", "topkills", "mobrewards", "spawn", "setmoney", "tagadmin", "reputacao", "bank", "trade", "auction", "shopadmin"
         };
 
         for (String name : commands) {
@@ -2726,7 +2797,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 } else openMenu(p);
             }
 
-            case "bal" -> msg(p, "Seu saldo: §a$" + money(p) + " §f| Reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
+            case "mobrewards" -> openMobRewardCategories(p);\n            case "spawn" -> { if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p,"Sem permissão."); return true; } handleProximityBotSpawn(p,args); }\n            case "bal" -> msg(p, "Seu saldo: §a$" + money(p) + " §f| Reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
             case "reputacao" -> msg(p, "Sua reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
 
             case "tpa" -> {
@@ -3563,7 +3634,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 } catch (Exception ex) { getLogger().warning("Falha ao limpar estatísticas de " + world.getName() + ": " + ex.getMessage()); }
             }
         }
-        for (String npc : List.of("topkills", "topmoney", "lojista")) removeManagedNpc(npc);
+        for (String npc : List.of("topkills", "topmoney", "topgems", "lojista")) removeManagedNpc(npc);
         getConfig().set("managed-npcs", null);
         saveConfig();
         for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); updatePlayerTag(online); online.updateInventory(); }
@@ -3571,11 +3642,93 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         sender.sendMessage("§aReset completo: dados do plugin, inventários e Ender Chests (inclusive offline) foram limpos. Configurações preservadas.");
     }
 
+
+    private void handleProximityBotSpawn(Player p, String[] args) {
+        if (args.length != 2) { msg(p,"Use /spawn botwarps ou /spawn rtpbot."); return; }
+        String type=args[1].toLowerCase(Locale.ROOT);
+        if (type.equals("botwarps")) {
+            ConfigurationSection warps=getConfig().getConfigurationSection("warps");
+            if(warps==null || warps.getKeys(false).isEmpty()){msg(p,"Crie uma warp primeiro com /setwarp <nome>.");return;}
+            List<String> keys=new ArrayList<>(warps.getKeys(false));
+            int index=getConfig().getInt("managed-npcs.botwarps.next-index",0);
+            if(index>=keys.size()){msg(p,"Todas as warps já receberam um bot. Apague/crie warps ou use /ess npc remove botwarps para reiniciar a sequência.");return;}
+            String warp=keys.get(index);
+            Location loc=p.getLocation().getBlock().getLocation().add(0.5,0,0.5);
+            spawnProximityArmorStand(loc,"§"+new String[]{"6","b","d","a","c","e"}[index%6]+"§l"+warp.replace('_',' ').toUpperCase(Locale.ROOT),"botwarp",warp);
+            List<String> ids=getConfig().getStringList("managed-npcs.botwarps.entities");ids=new ArrayList<>(ids);
+            // The spawned entity UUID is stored by the spawn helper.
+            getConfig().set("managed-npcs.botwarps.next-index",index+1);saveConfig();
+            msg(p,"Bot da warp §e"+warp+"§f criado. Ele teletransporta quem chegar a 2 blocos.");
+            return;
+        }
+        if(type.equals("rtpbot")){
+            Location loc=p.getLocation().getBlock().getLocation().add(0.5,0,0.5);
+            String[] colors={"§6","§b","§d","§a","§c","§e","§5","§3"};
+            String color=colors[ThreadLocalRandom.current().nextInt(colors.length)];
+            spawnProximityArmorStand(loc,color+"§lRTP ALEATÓRIO","rtpbot","");
+            msg(p,"Bot RTP criado. Quem chegar a 2 blocos será levado a um local seguro.");
+            return;
+        }
+        msg(p,"Use /spawn botwarps ou /spawn rtpbot.");
+    }
+    private void spawnProximityArmorStand(Location loc,String name,String type,String target){
+        org.bukkit.entity.ArmorStand stand=(org.bukkit.entity.ArmorStand)loc.getWorld().spawnEntity(loc,org.bukkit.entity.EntityType.ARMOR_STAND);
+        stand.setInvisible(true);stand.setMarker(true);stand.setGravity(false);stand.setInvulnerable(true);stand.setSilent(true);
+        stand.setCustomName(name);stand.setCustomNameVisible(true);
+        stand.getPersistentDataContainer().set(proximityBotKey,PersistentDataType.STRING,type);
+        stand.getPersistentDataContainer().set(proximityBotTargetKey,PersistentDataType.STRING,target);
+        List<String> ids=new ArrayList<>(getConfig().getStringList("managed-npcs."+ (type.equals("botwarp")?"botwarps":"rtpbot") +".entities"));
+        ids.add(stand.getUniqueId().toString());
+        getConfig().set("managed-npcs."+ (type.equals("botwarp")?"botwarps":"rtpbot") +".entities",ids);
+        saveConfig();
+    }
+    private Location findSafeRtp(World world){
+        WorldBorder border=world.getWorldBorder();
+        Location center=border.getCenter();
+        double radius=Math.min(8000,Math.max(100,border.getSize()/2-32));
+        for(int attempt=0;attempt<160;attempt++){
+            int x=(int)Math.round(center.getX()+ThreadLocalRandom.current().nextDouble(-radius,radius));
+            int z=(int)Math.round(center.getZ()+ThreadLocalRandom.current().nextDouble(-radius,radius));
+            if(!border.isInside(new Location(world,x,world.getSpawnLocation().getY(),z)))continue;
+            int y=world.getHighestBlockYAt(x,z);
+            if(y<=world.getMinHeight() || y+2>=world.getMaxHeight())continue;
+            Material floor=world.getBlockAt(x,y,z).getType();
+            Material feet=world.getBlockAt(x,y+1,z).getType(), head=world.getBlockAt(x,y+2,z).getType();
+            if(!floor.isSolid() || floor==Material.MAGMA_BLOCK || floor==Material.CACTUS || floor==Material.CAMPFIRE || floor==Material.SOUL_CAMPFIRE)continue;
+            if(!feet.isAir() || !head.isAir())continue;
+            return new Location(world,x+0.5,y+1,z+0.5);
+        }
+        return null;
+    }
+    @EventHandler
+    public void proximityBotMovement(PlayerMoveEvent event){
+        Player player=event.getPlayer();
+        if(event.getTo()==null || (event.getFrom().getBlockX()==event.getTo().getBlockX() && event.getFrom().getBlockY()==event.getTo().getBlockY() && event.getFrom().getBlockZ()==event.getTo().getBlockZ()))return;
+        if(botTeleportCooldown.getOrDefault(player.getUniqueId(),0L)>System.currentTimeMillis())return;
+        for(org.bukkit.entity.Entity entity:player.getNearbyEntities(2.0,2.0,2.0)){
+            if(!(entity instanceof org.bukkit.entity.ArmorStand stand))continue;
+            String type=stand.getPersistentDataContainer().get(proximityBotKey,PersistentDataType.STRING);
+            if(type==null || player.getLocation().distanceSquared(stand.getLocation())>4.0)continue;
+            botTeleportCooldown.put(player.getUniqueId(),System.currentTimeMillis()+3000);
+            if(type.equals("botwarp")){
+                String warp=stand.getPersistentDataContainer().get(proximityBotTargetKey,PersistentDataType.STRING);
+                Location target=warp==null?null:getConfig().getLocation("warps."+warp);
+                if(target==null){msg(player,"Esta warp não existe mais.");return;}
+                player.teleport(target,PlayerTeleportEvent.TeleportCause.PLUGIN);msg(player,"§aTeleportado para §e"+warp+"§a!");
+            }else if(type.equals("rtpbot")){
+                World world=player.getWorld();Location target=findSafeRtp(world);
+                if(target==null){msg(player,"§cNão foi possível encontrar um local seguro. Tente novamente.");return;}
+                player.teleport(target,PlayerTeleportEvent.TeleportCause.PLUGIN);msg(player,"§aRTP concluído! Você foi levado a um local seguro.");
+            }
+            return;
+        }
+    }
+
     private void handleNpcCommand(Player p, String[] args) {
         if (args.length == 3 && args[1].equalsIgnoreCase("spawn")) {
             String type = args[2].toLowerCase(Locale.ROOT);
-            if (!Set.of("topkills", "topmoney", "lojista").contains(type)) {
-                msg(p, "Use /ess npc spawn <topkills|topmoney|lojista>");
+            if (!Set.of("topkills", "topmoney", "topgems", "lojista").contains(type)) {
+                msg(p, "Use /ess npc spawn <topkills|topmoney|topgems|lojista>");
                 return;
             }
             removeManagedNpc(type);
@@ -3625,7 +3778,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             return;
         }
         if (args.length == 2 && args[1].equalsIgnoreCase("list")) {
-            for (String type : List.of("topkills", "topmoney", "lojista")) msg(p, type + ": " + (getConfig().contains("managed-npcs." + type) ? "configurado" : "não criado"));
+            for (String type : List.of("topkills", "topmoney", "topgems", "lojista")) msg(p, type + ": " + (getConfig().contains("managed-npcs." + type) ? "configurado" : "não criado"));
             return;
         }
         msg(p, "/ess npc spawn <topkills|topmoney|lojista> | remove <tipo> | list");
@@ -3637,24 +3790,24 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         if (section != null) {
             for (String uuid : section.getKeys(false)) {
                 String name = getConfig().getString("players." + uuid + ".name", "Desconhecido");
-                double value = getConfig().getDouble("players." + uuid + "." + (type.equals("topkills") ? "kills" : "money"));
+                double value = getConfig().getDouble("players." + uuid + "." + (type.equals("topkills") ? "kills" : type.equals("topgems") ? "gems" : "money"));
                 if (value > 0) rows.add(Map.entry(name, value));
             }
         }
         rows.sort(Map.Entry.<String, Double>comparingByValue().reversed());
         List<String> lines = new ArrayList<>();
-        lines.add(type.equals("topkills") ? "§c§lTOP 10 KILLS" : "§6§lTOP 10 MONEY");
+        lines.add(type.equals("topkills") ? "§c§lTOP 10 KILLS" : type.equals("topgems") ? "§b§lTOP 10 GEMAS" : "§6§lTOP 10 MONEY");
         for (int i = 0; i < 10; i++) {
             if (i < rows.size()) {
                 Map.Entry<String, Double> row = rows.get(i);
-                lines.add("§e#" + (i + 1) + " §f" + row.getKey() + " §7- " + (type.equals("topkills") ? "§c" + row.getValue().intValue() + " ⚔" : "§a$" + String.format(Locale.US, "%.0f", row.getValue())));
+                lines.add("§e#" + (i + 1) + " §f" + row.getKey() + " §7- " + (type.equals("topkills") ? "§c" + row.getValue().intValue() + " ⚔" : type.equals("topgems") ? "§b" + String.format(Locale.US, "%.0f", row.getValue()) + " ♦" : "§a$" + String.format(Locale.US, "%.0f", row.getValue())));
             } else lines.add("§7#" + (i + 1) + " §8Vazio");
         }
         return lines;
     }
 
     private void removeManagedNpc(String type) {
-        if (!Set.of("topkills", "topmoney", "lojista").contains(type)) return;
+        if (!Set.of("topkills", "topmoney", "topgems", "lojista", "botwarps", "rtpbot").contains(type)) return;
         String path = "managed-npcs." + type;
         String one = getConfig().getString(path + ".entity");
         if (one != null) try {
@@ -3670,7 +3823,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     }
 
     private void refreshNpcHolograms() {
-        for (String type : List.of("topkills", "topmoney")) {
+        for (String type : List.of("topkills", "topmoney", "topgems")) {
             List<String> ids = getConfig().getStringList("managed-npcs." + type + ".entities");
             List<String> lines = rankingLines(type);
             for (int i = 0; i < Math.min(ids.size(), lines.size()); i++) try {
