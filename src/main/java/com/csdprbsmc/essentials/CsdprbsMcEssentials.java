@@ -2797,7 +2797,9 @@ public final class CsdprbsMcEssentials extends JavaPlugin
                 } else openMenu(p);
             }
 
-            case "mobrewards" -> openMobRewardCategories(p);\n            case "spawn" -> { if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p,"Sem permissão."); return true; } handleProximityBotSpawn(p,args); }\n            case "bal" -> msg(p, "Seu saldo: §a$" + money(p) + " §f| Reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
+            case "mobrewards" -> openMobRewardCategories(p);
+            case "spawn" -> { if (!p.isOp() && !p.hasPermission("csdprbsmc.admin")) { msg(p,"Sem permissão."); return true; } handleProximityBotSpawn(p,args); }
+            case "bal" -> msg(p, "Seu saldo: §a$" + money(p) + " §f| Reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
             case "reputacao" -> msg(p, "Sua reputação: §e" + getConfig().getInt("players." + id(p) + ".reputation"));
 
             case "tpa" -> {
