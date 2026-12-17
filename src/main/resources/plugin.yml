@@ -37,6 +37,8 @@ commands:
   trade:
   auction:
   shopadmin:
+  spawn:
+  mobrewards:
 
 permissions:
   csdprbsmc.admin:
