@@ -3647,24 +3647,25 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
 
     private void handleProximityBotSpawn(Player p, String[] args) {
-        if (args.length != 2) { msg(p,"Use /spawn botwarps ou /spawn rtpbot."); return; }
-        String type=args[1].toLowerCase(Locale.ROOT);
+        // Bukkit entrega apenas os argumentos depois de /spawn: /spawn botwarps <nome>
+        if (args.length < 1) { msg(p,"Use /spawn botwarps <nome-da-warp> ou /spawn rtpbot."); return; }
+        String type=args[0].toLowerCase(Locale.ROOT);
         if (type.equals("botwarps")) {
+            if (args.length < 2) { msg(p,"Use /spawn botwarps <nome-da-warp>. Exemplo: /spawn botwarps saida_spawn"); return; }
+            String warp=args[1];
             ConfigurationSection warps=getConfig().getConfigurationSection("warps");
-            if(warps==null || warps.getKeys(false).isEmpty()){msg(p,"Crie uma warp primeiro com /setwarp <nome>.");return;}
-            List<String> keys=new ArrayList<>(warps.getKeys(false));
-            int index=getConfig().getInt("managed-npcs.botwarps.next-index",0);
-            if(index>=keys.size()){msg(p,"Todas as warps já receberam um bot. Apague/crie warps ou use /ess npc remove botwarps para reiniciar a sequência.");return;}
-            String warp=keys.get(index);
-            Location loc=p.getLocation().getBlock().getLocation().add(0.5,0,0.5);
-            spawnProximityArmorStand(loc,"§"+new String[]{"6","b","d","a","c","e"}[index%6]+"§l"+warp.replace('_',' ').toUpperCase(Locale.ROOT),"botwarp",warp);
-            List<String> ids=getConfig().getStringList("managed-npcs.botwarps.entities");ids=new ArrayList<>(ids);
-            // The spawned entity UUID is stored by the spawn helper.
-            getConfig().set("managed-npcs.botwarps.next-index",index+1);saveConfig();
-            msg(p,"Bot da warp §e"+warp+"§f criado. Ele teletransporta quem chegar a 2 blocos.");
+            if(warps==null || !warps.contains(warp)){msg(p,"Warp §e"+warp+"§c não encontrada. Confira o nome usado em /warp <nome>.");return;}
+            Location warpLocation=getConfig().getLocation("warps."+warp);
+            if(warpLocation==null || warpLocation.getWorld()==null){msg(p,"Não foi possível carregar a localização dessa warp.");return;}
+            int colorIndex=Math.abs(warp.toLowerCase(Locale.ROOT).hashCode())%6;
+            String color=new String[]{"6","b","d","a","c","e"}[colorIndex];
+            Location botLocation=p.getLocation().getBlock().getLocation().add(0.5,0,0.5);
+            spawnProximityArmorStand(botLocation,"§"+color+"§l"+warp.replace('_',' ').replace('-',' ').toUpperCase(Locale.ROOT),"botwarp",warp);
+            msg(p,"Bot da warp §e"+warp+"§a criado! Ao chegar a 2 blocos, o jogador será enviado para essa warp.");
             return;
         }
         if(type.equals("rtpbot")){
+            if(args.length!=1){msg(p,"Use somente /spawn rtpbot.");return;}
             Location loc=p.getLocation().getBlock().getLocation().add(0.5,0,0.5);
             String[] colors={"§6","§b","§d","§a","§c","§e","§5","§3"};
             String color=colors[ThreadLocalRandom.current().nextInt(colors.length)];
@@ -3672,7 +3673,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             msg(p,"Bot RTP criado. Quem chegar a 2 blocos será levado a um local seguro.");
             return;
         }
-        msg(p,"Use /spawn botwarps ou /spawn rtpbot.");
+        msg(p,"Use /spawn botwarps <nome-da-warp> ou /spawn rtpbot.");
     }
     private void spawnProximityArmorStand(Location loc,String name,String type,String target){
         org.bukkit.entity.ArmorStand stand=(org.bukkit.entity.ArmorStand)loc.getWorld().spawnEntity(loc,org.bukkit.entity.EntityType.ARMOR_STAND);
