@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+      - update-1.6.0-reset-npcs-tags-killstreak-admin
+      - feature/mob-rewards-gem-rank-warp-rtp-bots
   pull_request:
     branches:
       - main
