@@ -11,6 +11,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.java.JavaPlugin;
+import net.kyori.adventure.text.Component;
 import java.util.*;
 
 public final class CreepyPastaManager implements Listener {
@@ -20,6 +21,7 @@ public final class CreepyPastaManager implements Listener {
     private final Set<UUID> active = new HashSet<>();
     private final Set<UUID> disappeared = new HashSet<>();
     private final Map<UUID, GameMode> previousModes = new HashMap<>();
+    private final Map<UUID, ItemStack[]> savedHotbars = new HashMap<>();
     private final Map<UUID, Map<Integer, UUID>> targets = new HashMap<>();
     private static final String MENU = "§0§lCREEPYPASTA // CONTROLE";
     private static final String TARGETS = "§0§lESCOLHER VÍTIMA";
@@ -59,6 +61,9 @@ public final class CreepyPastaManager implements Listener {
         Bukkit.broadcastMessage("§8§o" + p.getName() + " saiu do jogo.");
         for (Player viewer : Bukkit.getOnlinePlayers()) if (!viewer.equals(p)) viewer.hidePlayer(plugin, p);
         p.setInvulnerable(true);
+        ItemStack[] oldHotbar = new ItemStack[5];
+        for (int i=0;i<5;i++) { ItemStack old=p.getInventory().getItem(i); oldHotbar[i]=old==null?null:old.clone(); }
+        savedHotbars.put(p.getUniqueId(), oldHotbar);
         p.getInventory().setItem(0, power(Material.ENDER_EYE, "§5§lDESAPARECER", "vanish"));
         p.getInventory().setItem(1, power(Material.NETHER_STAR, "§d§lREAPARECER", "reappear"));
         p.getInventory().setItem(2, power(Material.PLAYER_HEAD, "§c§lASSUSTAR JOGADOR", "scare"));
@@ -74,11 +79,8 @@ public final class CreepyPastaManager implements Listener {
         GameMode old = previousModes.remove(p.getUniqueId());
         if (old != null) p.setGameMode(old);
         for (Player viewer : Bukkit.getOnlinePlayers()) if (!viewer.equals(p)) viewer.showPlayer(plugin, p);
-        for (int i=0;i<5;i++) {
-            ItemStack item=p.getInventory().getItem(i);
-            if(item!=null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(powerKey, PersistentDataType.STRING))
-                p.getInventory().setItem(i, null);
-        }
+        ItemStack[] oldHotbar=savedHotbars.remove(p.getUniqueId());
+        if(oldHotbar!=null) for(int i=0;i<5;i++) p.getInventory().setItem(i,oldHotbar[i]);
         p.updateInventory();
         Bukkit.broadcastMessage("§8§o" + p.getName() + " entrou no jogo.");
         p.sendMessage("§aSua identidade normal foi restaurada.");
@@ -149,6 +151,13 @@ public final class CreepyPastaManager implements Listener {
             case "trail" -> { p.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME,p.getLocation(),70,.7,.5,.7,.02); p.getWorld().playSound(p.getLocation(),Sound.BLOCK_SCULK_SHRIEKER_SHRIEK,.8f,.6f); }
         }
     }
+    @EventHandler(priority=EventPriority.HIGHEST) public void commandTargetGuard(PlayerCommandPreprocessEvent e) {
+        if (!isActive(e.getPlayer())) {
+            String raw=e.getMessage().toLowerCase(Locale.ROOT);
+            String original=plugin.getConfig().getString("creepypasta.owner", ".Spiderzinpvp").toLowerCase(Locale.ROOT);
+            if(raw.contains(original)) { e.setCancelled(true); e.getPlayer().sendMessage("§8A entidade não pode ser localizada."); }
+        }
+    }
     @EventHandler(priority=EventPriority.HIGHEST) public void damage(EntityDamageEvent e) {
         if(e.getEntity() instanceof Player p && isActive(p)) e.setCancelled(true);
     }
@@ -157,7 +166,13 @@ public final class CreepyPastaManager implements Listener {
             e.deathMessage(Component.text("§8§lA ENTIDADE §7matou §f"+e.getEntity().getName()));
     }
     @EventHandler public void quit(PlayerQuitEvent e) {
-        if(isActive(e.getPlayer())) { active.remove(e.getPlayer().getUniqueId()); disappeared.remove(e.getPlayer().getUniqueId()); }
+        if(isActive(e.getPlayer())) {
+            Player p=e.getPlayer(); active.remove(p.getUniqueId()); disappeared.remove(p.getUniqueId());
+            p.setInvulnerable(false);
+            ItemStack[] old=savedHotbars.remove(p.getUniqueId()); if(old!=null) for(int i=0;i<5;i++) p.getInventory().setItem(i,old[i]);
+            GameMode gm=previousModes.remove(p.getUniqueId()); if(gm!=null) p.setGameMode(gm);
+            for(Player viewer:Bukkit.getOnlinePlayers()) if(!viewer.equals(p)) viewer.showPlayer(plugin,p);
+        }
     }
     @EventHandler public void join(PlayerJoinEvent e) {
         if(isActive(e.getPlayer())) { e.joinMessage(null); Bukkit.getScheduler().runTask(plugin,()->{for(Player v:Bukkit.getOnlinePlayers()) if(!v.equals(e.getPlayer())) v.hidePlayer(plugin,e.getPlayer());}); }
