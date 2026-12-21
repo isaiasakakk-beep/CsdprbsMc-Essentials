@@ -23,7 +23,7 @@ public final class CreepyPastaManager implements Listener {
     private final Map<UUID, GameMode> previousModes = new HashMap<>();
     private final Map<UUID, ItemStack[]> savedHotbars = new HashMap<>();
     private final Map<UUID, Map<Integer, UUID>> targets = new HashMap<>();
-    private static final String MENU = "§0§lCREEPYPASTA // CONTROLE";
+    private static final String MENU = "§0§lCREEPYPASTA // O VAZIO";
     private static final String TARGETS = "§0§lESCOLHER VÍTIMA";
 
     public CreepyPastaManager(JavaPlugin plugin) {
@@ -70,7 +70,7 @@ public final class CreepyPastaManager implements Listener {
         p.getInventory().setItem(3, power(Material.SOUL_LANTERN, "§8§lSUSSURRO", "whisper"));
         p.getInventory().setItem(4, power(Material.CLOCK, "§7§lRASTRO", "trail"));
         p.updateInventory();
-        p.sendMessage("§5Você assumiu a identidade da entidade. Use os poderes na hotbar.");
+        p.sendMessage("§5Você assumiu a identidade de O VAZIO. Use os poderes na hotbar.");
     }
     private void deactivate(Player p) {
         if (!active.remove(p.getUniqueId())) return;
@@ -163,7 +163,7 @@ public final class CreepyPastaManager implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void death(PlayerDeathEvent e) {
         if(e.getEntity().getKiller()!=null && isActive(e.getEntity().getKiller()))
-            e.deathMessage(Component.text("§8§lA ENTIDADE §7matou §f"+e.getEntity().getName()));
+            e.deathMessage(Component.text("§4§lO VAZIO §7matou §f"+e.getEntity().getName()));
     }
     @EventHandler public void quit(PlayerQuitEvent e) {
         if(isActive(e.getPlayer())) {
