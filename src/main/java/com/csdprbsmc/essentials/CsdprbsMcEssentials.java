@@ -152,6 +152,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
     private NamespacedKey adminCompassKey;
     private NamespacedKey npcTypeKey;
     private NamespacedKey customToolKey;
+    private CreepyPastaManager creepyPastaManager;
     private final Set<UUID> backUsedOnce = ConcurrentHashMap.newKeySet();
     private final Map<UUID, org.bukkit.scheduler.BukkitTask> pendingBackTasks = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> sidebarEntries = new ConcurrentHashMap<>();
@@ -487,8 +488,10 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         adminCompassKey = new NamespacedKey(this, "admin_compass");
         npcTypeKey = new NamespacedKey(this, "ess_npc_type");
         customToolKey = new NamespacedKey(this, "exclusive_tool");
+        creepyPastaManager = new CreepyPastaManager(this);
 
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getPluginManager().registerEvents(creepyPastaManager, this);
         checkForWorldReset();
         Bukkit.getScheduler().runTask(this, () -> {
             for (Player online : Bukkit.getOnlinePlayers()) { giveCompass(online); giveAdminCompass(online); }
@@ -519,6 +522,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
 
     @Override
     public void onDisable() {
+        if (creepyPastaManager != null) creepyPastaManager.shutdown();
         for (Player online : Bukkit.getOnlinePlayers()) {
             getConfig().set("players." + id(online) + ".playedHours", online.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0);
         }
@@ -3872,6 +3876,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
         inv.setItem(24, button(Material.BARRIER, "§cDESBANIR JOGADORES"));
         inv.setItem(25, button(Material.CHEST, "§eGERENCIAR INVENTÁRIOS"));
         inv.setItem(26, button(Material.REDSTONE, "§aOTIMIZADOR / TPS"));
+        inv.setItem(23, button(Material.WITHER_SKELETON_SKULL, "§5§lCREEPYPASTA"));
         p.openInventory(inv);
     }
 
@@ -3899,6 +3904,7 @@ public final class CsdprbsMcEssentials extends JavaPlugin
             if (event.getSlot() == 16) openAdminResetConfirm(p);
             if (event.getSlot() == 20) openTagAdminTargetMenu(p);
             if (event.getSlot() == 22) openAdminStatTargetMenu(p);
+            if (event.getSlot() == 23 && creepyPastaManager != null) creepyPastaManager.openControl(p);
             if (event.getSlot() == 24) openAdminUnbanMenu(p, 0);
             if (event.getSlot() == 25) openAdminInventoryTargetMenu(p);
             if (event.getSlot() == 26) openAdminOptimizerMenu(p);
